@@ -1,6 +1,10 @@
 package luckytail.katanacraft.item;
 
 import luckytail.katanacraft.combat.AttackHelper;
+import luckytail.katanacraft.combat.CombatManager;
+import luckytail.katanacraft.soul.KatanaSoul;
+import luckytail.katanacraft.soul.KatanaTechnique;
+import net.minecraft.world.item.ItemStack;
 import luckytail.katanacraft.combat.InputType;
 import luckytail.katanacraft.entity.SlashWaveEntity;
 import luckytail.katanacraft.registry.ModEntities;
@@ -62,7 +66,7 @@ public class ShidenItem extends KatanaItem {
                 SlashWaveEntity wave = new SlashWaveEntity(ModEntities.SLASH_WAVE.get(), p.level());
                 wave.setOwner(p);
                 float base = (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
-                wave.setDamage(base * 2.2F * (empowered ? EMPOWERED_DAMAGE : 1F));
+                wave.setDamage(base * 2.2F * (empowered ? EMPOWERED_DAMAGE : 1F) * KatanaStats.sharpnessMultiplier(p.getMainHandItem()));
                 wave.setWaveScale(empowered ? EMPOWERED_SCALE : 1F);
                 Vec3 look = p.getLookAngle();
                 wave.setPos(p.getX() + look.x * 0.8, p.getY() + 0.35, p.getZ() + look.z * 0.8);
@@ -78,6 +82,13 @@ public class ShidenItem extends KatanaItem {
                 AttackHelper.sound(p, SoundEvents.TRIDENT_RIPTIDE_1, 0.7F, 1.5F);
                 AttackHelper.sweepFx(p, 1.6, 3);
                 if (empowered) {
+                    // 奥義を装備していれば、強化光波を放つたびに八芒星が1つ灯る
+                    ItemStack stack = p.getMainHandItem();
+                    if (KatanaSoul.isActive(stack, KatanaTechnique.TOKITACHI) && KatanaSoul.stars(stack) < KatanaSoul.MAX_STARS) {
+                        KatanaSoul.setStars(stack, KatanaSoul.stars(stack) + 1);
+                        CombatManager.get(p).dirty = true;
+                        AttackHelper.sound(p, SoundEvents.BELL_RESONATE, 0.8F, 1.6F + KatanaSoul.stars(stack) * 0.05F);
+                    }
                     AttackHelper.sound(p, SoundEvents.LIGHTNING_BOLT_IMPACT, 0.6F, 1.4F);
                     AttackHelper.sound(p, SoundEvents.AMETHYST_BLOCK_CHIME, 1.2F, 0.6F);
                 }

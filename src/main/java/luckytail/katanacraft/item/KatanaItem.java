@@ -1,7 +1,15 @@
 package luckytail.katanacraft.item;
 
 import luckytail.katanacraft.combat.InputType;
+import luckytail.katanacraft.soul.KatanaSoul;
+import com.google.common.collect.ImmutableMultimap;
+import com.google.common.collect.Multimap;
 import net.minecraft.ChatFormatting;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
@@ -62,6 +70,42 @@ public abstract class KatanaItem extends SwordItem {
         return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_sheathed_3d");
     }
 
+    // ------------------------------------------------------------------ 鍛えた刀の性能（KatanaStats）
+
+    /** 組み付けた刀は、刀ごとの攻撃力になる（コンボ・固有技のダメージもこの値が基準） */
+    @Override
+    public Multimap<Attribute, AttributeModifier> getAttributeModifiers(EquipmentSlot slot, ItemStack stack) {
+        Multimap<Attribute, AttributeModifier> base = super.getAttributeModifiers(slot, stack);
+        if (slot != EquipmentSlot.MAINHAND || !KatanaStats.has(stack)) return base;
+        ImmutableMultimap.Builder<Attribute, AttributeModifier> b = ImmutableMultimap.builder();
+        base.forEach((attr, mod) -> { if (attr != Attributes.ATTACK_DAMAGE) b.put(attr, mod); });
+        b.put(Attributes.ATTACK_DAMAGE, new AttributeModifier(BASE_ATTACK_DAMAGE_UUID, "Weapon modifier",
+                KatanaStats.attack(stack) * KatanaSoul.attackMultiplier(stack) - 1.0, // 魂の段階で上がる。プレイヤーの素の攻撃力 1 を引く
+                AttributeModifier.Operation.ADDITION));
+        return b.build();
+    }
+
+    /** 組み付けた刀は、刀ごとの耐久になる */
+    @Override
+    public int getMaxDamage(ItemStack stack) {
+        return KatanaStats.has(stack) ? KatanaStats.durability(stack) : super.getMaxDamage(stack);
+    }
+
+    /** 作業台から取り出した時、作った人の名前を「銘」として刻む */
+    @Override
+    public void onCraftedBy(ItemStack stack, Level level, Player player) {
+        super.onCraftedBy(stack, level, player);
+        if (KatanaStats.has(stack) && !KatanaStats.get(stack).contains("Smith")) {
+            stack.getTag().getCompound(KatanaStats.TAG).putString("Smith", player.getGameProfile().getName());
+        }
+    }
+
+    /** 魂・耐久・八芒星など NBT が変わっただけでは、持ち直しの動き（下から上がる）をさせない */
+    @Override
+    public boolean shouldCauseReequipAnimation(ItemStack oldStack, ItemStack newStack, boolean slotChanged) {
+        return slotChanged || oldStack.getItem() != newStack.getItem();
+    }
+
     public static boolean isKatana(ItemStack stack) {
         return stack.getItem() instanceof KatanaItem;
     }
@@ -73,6 +117,24 @@ public abstract class KatanaItem extends SwordItem {
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
         super.appendHoverText(stack, level, tooltip, flag);
+        if (KatanaStats.has(stack)) {
+            CompoundTag k = KatanaStats.get(stack);
+            if (k.contains("Smith")) tooltip.add(Component.translatable("katana.katanacraft.smith", k.getString("Smith")).withStyle(ChatFormatting.GOLD));
+            int q = k.getInt("Quality");
+            tooltip.add(Component.translatable("tooltip.katanacraft.quality", Component.translatable(ForgedPartItem.qualityRankKey(q)), q)
+                    .withStyle(ForgedPartItem.qualityColor(q)));
+            tooltip.add(Component.translatable("katana.katanacraft.sharpness", k.getInt("Sharpness"),
+                    Math.round(k.getInt("Sharpness") * 0.25F)).withStyle(ChatFormatting.AQUA));
+            tooltip.add(Component.translatable("katana.katanacraft.durability", stack.getMaxDamage() - stack.getDamageValue(), stack.getMaxDamage())
+                    .withStyle(ChatFormatting.AQUA));
+            if (k.getBoolean("Cracked")) tooltip.add(Component.translatable("katana.katanacraft.cracked").withStyle(ChatFormatting.RED));
+            if (k.getInt("AttackLoss") > 0) tooltip.add(Component.translatable("steel.katanacraft.attack_loss", k.getInt("AttackLoss")).withStyle(ChatFormatting.RED));
+            tooltip.add(Component.empty());
+        }
+        if (KatanaSoul.has(stack)) {
+            KatanaSoul.appendTooltip(KatanaSoul.get(stack), stack, tooltip, true);
+            tooltip.add(Component.empty());
+        }
         tooltip.add(Component.translatable("tooltip.katanacraft.controls.light").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.katanacraft.controls.heavy").withStyle(ChatFormatting.GRAY));
         tooltip.add(Component.translatable("tooltip.katanacraft.controls.guard").withStyle(ChatFormatting.GRAY));

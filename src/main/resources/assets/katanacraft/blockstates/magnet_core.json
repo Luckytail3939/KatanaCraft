@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "charged=false": {
+      "model": "katanacraft:block/magnet_core"
+    },
+    "charged=true": {
+      "model": "katanacraft:block/magnet_core_charged"
+    }
+  }
+}

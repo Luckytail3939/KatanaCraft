@@ -46,6 +46,7 @@ import java.util.Set;
  *     guard_impact                 通常ガードで受けた
  *     guard_broken                 ガードを崩された
  *     sheathe                      納刀（1・2段目、横薙ぎ、ガードの後）
+ *     ult_tokitachi                奥義「刻断ち」（200tick: 抜刀45・斬撃86・納刀186）
  *
  *   すでに抜刀している状態から始まる場合、名前の後ろに "_drawn" を付けたアニメーション
  *   （例: heavy_drawn）があればそちらを優先する。なければ通常版を使う。
@@ -133,6 +134,7 @@ public final class KatanaAnimationHooks {
     }
 
     private static String animationName(Player player, KatanaAction action) {
+        if (action == KatanaAction.ULTIMATE) return "ult_tokitachi"; // 奥義「刻断ち」
         if (action == KatanaAction.ART) {
             ResourceLocation id = ForgeRegistries.ITEMS.getKey(player.getMainHandItem().getItem());
             return "art_" + (id != null ? id.getPath() : "unknown");

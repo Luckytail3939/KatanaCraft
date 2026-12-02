@@ -1,0 +1,8 @@
+{
+  "variants": {
+    "facing=north": { "model": "katanacraft:block/waza_dai" },
+    "facing=east": { "model": "katanacraft:block/waza_dai", "y": 90 },
+    "facing=south": { "model": "katanacraft:block/waza_dai", "y": 180 },
+    "facing=west": { "model": "katanacraft:block/waza_dai", "y": 270 }
+  }
+}

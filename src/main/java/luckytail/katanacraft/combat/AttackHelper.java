@@ -1,5 +1,7 @@
 package luckytail.katanacraft.combat;
 
+import luckytail.katanacraft.item.KatanaStats;
+
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -8,7 +10,6 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -54,7 +55,8 @@ public final class AttackHelper {
             if (dist - e.getBbWidth() / 2.0 > range) continue;
             if (arcDeg < 360 && dist > 0.6 && flat.normalize().dot(look) < cosHalf) continue;
 
-            float dmg = base * mult + EnchantmentHelper.getDamageBonus(stack, e.getMobType()) * Math.min(1F, mult);
+            float dmg = base * mult * KatanaStats.sharpnessMultiplier(stack) // 切れ味
+                    + EnchantmentHelper.getDamageBonus(stack, e.getMobType()) * Math.min(1F, mult);
             e.invulnerableTime = 0; // 連撃を通すため無敵時間を解除
             if (e.hurt(p.damageSources().playerAttack(p), dmg)) {
                 hits++;
@@ -66,8 +68,9 @@ public final class AttackHelper {
                 level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(0.6), e.getZ(), 8, 0.2, 0.2, 0.2, 0.3);
             }
         }
-        if (hits > 0 && !p.getAbilities().instabuild) {
-            stack.hurtAndBreak(1, p, pl -> pl.broadcastBreakEvent(EquipmentSlot.MAINHAND));
+        if (hits > 0) {
+            CombatManager.addUltGauge(p, hits * CombatManager.ULT_PER_HIT);
+            luckytail.katanacraft.soul.SoulEvents.damageKatana(p, stack, 1); // 耐久が尽きると「折れた刀」になる
         }
         p.swing(InteractionHand.MAIN_HAND, true);
         return hits;

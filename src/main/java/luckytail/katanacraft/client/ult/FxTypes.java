@@ -1,0 +1,43 @@
+package luckytail.katanacraft.client.ult;
+
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexFormat;
+import net.minecraft.client.renderer.RenderType;
+
+/**
+ * 奥義の光の描き方（RenderType）。バニラの雷と同じ仕組みで描くので、他の描画に邪魔されにくい。
+ *  GLOW      加算で光る。ブロックの奥行きは見る（壁の向こうは隠れる）
+ *  GLOW_XRAY 加算で光る。壁の向こうでも見える（ロックオンの印）
+ *  DARK      普通の重ね方（空間の裂け目の奥の闇）
+ */
+public final class FxTypes extends RenderType {
+    private FxTypes(String name, VertexFormat format, VertexFormat.Mode mode, int size, boolean crumbling, boolean sort,
+                    Runnable setup, Runnable clear) {
+        super(name, format, mode, size, crumbling, sort, setup, clear);
+    }
+
+    public static final RenderType GLOW = create("katanacraft_glow", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+            4096, false, false, CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    public static final RenderType GLOW_XRAY = create("katanacraft_glow_xray", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+            1024, false, false, CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setDepthTestState(NO_DEPTH_TEST)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+
+    public static final RenderType DARK = create("katanacraft_dark", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+            1024, false, true, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .createCompositeState(false));
+}

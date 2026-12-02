@@ -2,7 +2,11 @@ package luckytail.katanacraft;
 
 import com.mojang.logging.LogUtils;
 import luckytail.katanacraft.network.ModNetwork;
+import luckytail.katanacraft.registry.ModBlockEntities;
+import luckytail.katanacraft.registry.ModBlocks;
 import luckytail.katanacraft.registry.ModCreativeTabs;
+import luckytail.katanacraft.registry.ModMenus;
+import luckytail.katanacraft.registry.ModRecipes;
 import luckytail.katanacraft.registry.ModEffects;
 import luckytail.katanacraft.registry.ModEntities;
 import luckytail.katanacraft.registry.ModItems;
@@ -17,7 +21,9 @@ import org.slf4j.Logger;
  * KatanaCraft - 抜刀剣に代わる刀mod。
  *
  * パッケージ構成
- *  registry/  : アイテム・エフェクト・エンティティ・クリエイティブタブの登録
+ *  registry/  : ブロック・アイテム・エフェクト・エンティティ・メニュー・クリエイティブタブの登録
+ *  block/     : 素材系ブロック（漆の木・椿・臼）
+ *  forge/     : 鍛冶場のマルチブロック（鞴・かまど・金床・鍛冶台・みずぶね）と鍛冶の画面
  *  item/      : 刀アイテム（KatanaItem が基底。刀ごとの固有技は派生クラスで実装）
  *  combat/    : サーバー側の戦闘ロジック（弾き・ガード・体幹・攻撃モーション・ルーン）
  *  entity/    : 光波斬撃などのエンティティ
@@ -33,10 +39,16 @@ public class Katanacraft {
     public Katanacraft(FMLJavaModLoadingContext context) {
         IEventBus modEventBus = context.getModEventBus();
 
+        ModBlocks.BLOCKS.register(modEventBus);
         ModItems.ITEMS.register(modEventBus);
+        ModBlockEntities.BLOCK_ENTITIES.register(modEventBus);
+        ModMenus.MENUS.register(modEventBus);
+        ModRecipes.SERIALIZERS.register(modEventBus);
         ModEffects.EFFECTS.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
+        luckytail.katanacraft.registry.ModParticles.PARTICLES.register(modEventBus);
+        luckytail.katanacraft.registry.ModSounds.SOUNDS.register(modEventBus);
 
         modEventBus.addListener(this::commonSetup);
 

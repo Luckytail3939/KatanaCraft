@@ -1,0 +1,13 @@
+{
+  "variants": {
+    "content=0": {
+      "model": "katanacraft:block/usu"
+    },
+    "content=1": {
+      "model": "katanacraft:block/usu_seeds"
+    },
+    "content=2": {
+      "model": "katanacraft:block/usu_oil"
+    }
+  }
+}

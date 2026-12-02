@@ -1,0 +1,364 @@
+package luckytail.katanacraft.client.ult;
+
+import luckytail.katanacraft.Katanacraft;
+import luckytail.katanacraft.client.ClientKatanaState;
+import luckytail.katanacraft.combat.UltimateManager;
+import luckytail.katanacraft.item.ShidenItem;
+import luckytail.katanacraft.network.C2SUltimatePacket;
+import luckytail.katanacraft.network.ModNetwork;
+import luckytail.katanacraft.network.S2CFreezePacket;
+import luckytail.katanacraft.network.S2CUltimatePacket;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.client.event.InputEvent;
+import net.minecraftforge.client.event.MovementInputUpdateEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 奥義のクライアント側。
+ *  - 溜め（シフト長押し）とロックオン、右クリックで発動
+ *  - 届いた領域（ClientDomain）の時間管理。演出・カメラ・白黒はこの時間を見て描く
+ *  - 止まった時の中にいる間は、動けない・視点も動かせない
+ */
+@Mod.EventBusSubscriber(modid = Katanacraft.MODID, value = Dist.CLIENT)
+public final class UltClient {
+    private UltClient() {}
+
+    /** 溜めにかかる時間 (ticks) */
+    public static final int CHARGE_TICKS = 20;
+
+    /** 届いた領域 */
+    public static final class ClientDomain {
+        public final int casterId;
+        public final Vec3 center;
+        public final float yaw;
+        public final int targetId;
+        public Vec3 targetPos;
+        public final float radius;
+        public final long start;
+        public long resumeAt = -1;
+        public boolean local;
+        public boolean ended;
+        public long endAt = -1;
+        final java.util.Set<String> played = new java.util.HashSet<>();
+
+        ClientDomain(S2CUltimatePacket p, long now) {
+            this.casterId = p.casterId;
+            this.center = p.center;
+            this.yaw = p.yaw;
+            this.targetId = p.targetId;
+            this.targetPos = p.targetPos;
+            this.radius = p.radius;
+            this.start = now;
+        }
+
+        /** 始まってからの時間（ticks、小数あり） */
+        public float time(float partial) {
+            return ClientKatanaState.clientTicks - start + partial;
+        }
+
+        /** 時が動き出してからの時間（まだなら -1） */
+        public float sinceResume(float partial) {
+            return resumeAt < 0 ? -1F : ClientKatanaState.clientTicks - resumeAt + partial;
+        }
+
+        /** 今の領域の半径（ブロック） */
+        public float currentRadius(float partial) {
+            if (resumeAt >= 0) return 0F;
+            float f = Mth.clamp(time(partial) / UltimateManager.EXPAND, 0F, 1F);
+            return radius * (1F - (1F - f) * (1F - f));
+        }
+
+        /** 正面（使用者→敵）の向き（水平） */
+        public Vec3 forward() {
+            float r = yaw * Mth.DEG_TO_RAD;
+            return new Vec3(-Mth.sin(r), 0, Mth.cos(r));
+        }
+
+        /** 1回だけ実行したい演出の印 */
+        boolean once(String key) {
+            return played.add(key);
+        }
+    }
+
+    public static final List<ClientDomain> DOMAINS = new ArrayList<>();
+
+    // ---- 自分の状態 ----
+    public static float charge;          // 0〜1（溜め）
+    public static float chargeO;
+    public static int lockedId = -1;     // ロックオンしている敵
+    public static long lockTime = -1000;
+    private static boolean chargeSoundPlayed;
+    public static boolean frozenLocal;
+    private static float lockYaw, lockPitch;
+    private static boolean sent;
+
+    public static boolean charged() {
+        return charge >= 1F;
+    }
+
+    @Nullable
+    public static ClientDomain localCast() {
+        for (ClientDomain d : DOMAINS) if (d.local && !d.ended) return d;
+        return null;
+    }
+
+    /** 自分が奥義を放っている、または時の中で止まっている（操作できない） */
+    public static boolean inputLocked() {
+        return frozenLocal || localCast() != null;
+    }
+
+    // ------------------------------------------------------------------ 通信
+
+    public static void handle(S2CUltimatePacket p) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        long now = ClientKatanaState.clientTicks;
+        switch (p.event) {
+            case S2CUltimatePacket.START -> {
+                DOMAINS.removeIf(d -> d.casterId == p.casterId);
+                ClientDomain d = new ClientDomain(p, now);
+                d.local = p.casterId == mc.player.getId();
+                DOMAINS.add(d);
+                if (d.local) {
+                    charge = 0F;
+                    sent = false;
+                    UltCamera.begin(d);
+                }
+            }
+            case S2CUltimatePacket.RESUME -> {
+                for (ClientDomain d : DOMAINS) if (d.casterId == p.casterId && d.resumeAt < 0) d.resumeAt = now;
+            }
+            case S2CUltimatePacket.END -> {
+                for (ClientDomain d : DOMAINS) {
+                    if (d.casterId != p.casterId) continue;
+                    if (d.resumeAt < 0) d.resumeAt = now;
+                    d.ended = true;
+                    d.endAt = now;
+                }
+                UltCamera.endIf(p.casterId);
+            }
+            default -> {
+            }
+        }
+    }
+
+    public static void handleFreeze(S2CFreezePacket p) {
+        frozenLocal = p.frozen;
+        lockYaw = p.yaw;
+        lockPitch = p.pitch;
+    }
+
+    // ------------------------------------------------------------------ 溜めとロックオン
+
+    private static boolean canCharge(Minecraft mc) {
+        LocalPlayer p = mc.player;
+        return p != null && mc.screen == null && !p.isSpectator() && p.isShiftKeyDown()
+                && p.getMainHandItem().getItem() instanceof ShidenItem
+                && ClientKatanaState.ultReady() && !inputLocked();
+    }
+
+    /** 右クリック（ClientForgeEvents から）。溜め終えていれば発動して true */
+    public static boolean tryRelease() {
+        Minecraft mc = Minecraft.getInstance();
+        if (!charged() || !canCharge(mc) || sent) return false;
+        ModNetwork.CHANNEL.sendToServer(new C2SUltimatePacket(lockedId));
+        sent = true;
+        return true;
+    }
+
+    /** 視線の先（25度以内）で、見えている一番近い向きの敵 */
+    @Nullable
+    private static LivingEntity findTarget(LocalPlayer p) {
+        Vec3 eye = p.getEyePosition();
+        Vec3 look = p.getLookAngle();
+        double best = Math.cos(Math.toRadians(25));
+        LivingEntity found = null;
+        AABB box = p.getBoundingBox().inflate(UltimateManager.LOCK_RANGE);
+        for (Entity e : p.level().getEntities(p, box, e -> e instanceof LivingEntity le && le.isAlive() && !e.isSpectator())) {
+            Vec3 to = e.position().add(0, e.getBbHeight() * 0.5, 0).subtract(eye);
+            double dist = to.length();
+            if (dist > UltimateManager.LOCK_RANGE || dist < 0.5) continue;
+            double dot = to.scale(1 / dist).dot(look);
+            if (dot > best && visible(p, (LivingEntity) e)) {
+                best = dot;
+                found = (LivingEntity) e;
+            }
+        }
+        return found;
+    }
+
+    /** ロックオンを続けられるか（見つける時より緩い: 40度・体のどこかが見えていればよい） */
+    private static boolean stillLockable(LocalPlayer p, LivingEntity e) {
+        if (!e.isAlive() || e.isRemoved()) return false;
+        Vec3 eye = p.getEyePosition();
+        Vec3 c = e.position().add(0, e.getBbHeight() * 0.5, 0);
+        Vec3 to = c.subtract(eye);
+        double dist = to.length();
+        if (dist > UltimateManager.LOCK_RANGE + 2 || dist < 0.3) return false;
+        if (to.scale(1 / dist).dot(p.getLookAngle()) < Math.cos(Math.toRadians(40))) return false;
+        return visible(p, e);
+    }
+
+    /** 目から敵の頭・胴・足のどれかが見えるか */
+    private static boolean visible(LocalPlayer p, LivingEntity e) {
+        Vec3 eye = p.getEyePosition();
+        for (double f : new double[] {0.9, 0.5, 0.1}) {
+            Vec3 pt = e.position().add(0, e.getBbHeight() * f, 0);
+            var hit = p.level().clip(new net.minecraft.world.level.ClipContext(eye, pt,
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, p));
+            if (hit.getType() == net.minecraft.world.phys.HitResult.Type.MISS) return true;
+        }
+        return false;
+    }
+
+    @Nullable
+    public static Entity lockedEntity() {
+        Minecraft mc = Minecraft.getInstance();
+        return lockedId >= 0 && mc.level != null ? mc.level.getEntity(lockedId) : null;
+    }
+
+    // ------------------------------------------------------------------ 毎tick
+
+    @SubscribeEvent
+    public static void onClientTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null) {
+            reset();
+            return;
+        }
+        long now = ClientKatanaState.clientTicks;
+
+        // 溜め
+        chargeO = charge;
+        if (canCharge(mc)) {
+            charge = Math.min(1F, charge + 1F / CHARGE_TICKS);
+            if (charge < 1F && p.tickCount % 3 == 0) {
+                double a = p.getRandom().nextDouble() * Math.PI * 2;
+                p.level().addParticle(ParticleTypes.END_ROD, p.getX() + Math.cos(a) * 1.2, p.getY() + 0.1, p.getZ() + Math.sin(a) * 1.2,
+                        -Math.cos(a) * 0.05, 0.08, -Math.sin(a) * 0.05);
+            }
+            if (charged()) {
+                if (!chargeSoundPlayed) {
+                    chargeSoundPlayed = true;
+                    p.playSound(SoundEvents.BEACON_POWER_SELECT, 0.8F, 1.4F);
+                    p.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1F, 0.6F);
+                    VfxBridge.play("ult_charge", p.position(), p.getYRot(), 1F);
+                }
+                // 狙った敵は、視界から大きく外れるまで離さない（ちらつかないように）
+                Entity cur = lockedEntity();
+                LivingEntity t = cur instanceof LivingEntity le && stillLockable(p, le) ? le : findTarget(p);
+                int id = t != null ? t.getId() : -1;
+                if (id != lockedId) {
+                    lockedId = id;
+                    lockTime = now;
+                    if (id >= 0) p.playSound(SoundEvents.UI_BUTTON_CLICK.value(), 0.5F, 2F);
+                }
+            }
+        } else {
+            charge = 0F;
+            chargeSoundPlayed = false;
+            if (localCast() == null) lockedId = -1;
+            sent = false;
+        }
+
+        // 止まっている間は視点も固定
+        if (frozenLocal) {
+            p.setYRot(lockYaw);
+            p.setXRot(lockPitch);
+            p.yRotO = lockYaw;
+            p.xRotO = lockPitch;
+        }
+
+        // 演出のきっかけ（AAA Particles）と、終わった領域の片付け
+        for (ClientDomain d : DOMAINS) {
+            UltSounds.tick(d);           // 奥義の音（時間割どおりに鳴らす）
+            UltRenderer.tickEffects(d);  // 粒子・焦げ跡など
+        }
+        DOMAINS.removeIf(d -> {
+            boolean gone = d.ended && now - d.endAt > 20;
+            if (gone) RiftRenderer.forget(d);
+            return gone;
+        });
+    }
+
+    private static void reset() {
+        DOMAINS.clear();
+        ScorchMarks.clear();
+        charge = 0F;
+        lockedId = -1;
+        frozenLocal = false;
+        sent = false;
+    }
+
+    @SubscribeEvent
+    public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        reset();
+        UltCamera.forceEnd();
+    }
+
+    /** 領域の中で、時が止まっているか（クライアント側の見た目用） */
+    public static boolean frozenAt(Vec3 pos, @Nullable Entity e) {
+        for (ClientDomain d : DOMAINS) {
+            if (d.resumeAt >= 0 || (e != null && e.getId() == d.casterId)) continue;
+            if (e != null && e.getId() == d.targetId) return true; // ロックオンした敵は領域の外でも止まる
+            float r = d.currentRadius(0F);
+            if (pos.distanceToSqr(d.center) <= r * r) return true;
+        }
+        return false;
+    }
+
+    /** 止まった時の中の生き物は、手足も止める（クライアント側の見た目） */
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onLivingTick(LivingEvent.LivingTickEvent event) {
+        LivingEntity e = event.getEntity();
+        if (!e.level().isClientSide || e instanceof Player || DOMAINS.isEmpty()) return;
+        if (frozenAt(e.position(), e)) event.setCanceled(true);
+    }
+
+    // ------------------------------------------------------------------ 操作の禁止
+
+    @SubscribeEvent
+    public static void onMovementInput(MovementInputUpdateEvent event) {
+        if (!inputLocked()) return;
+        var in = event.getInput();
+        in.leftImpulse = 0;
+        in.forwardImpulse = 0;
+        in.up = in.down = in.left = in.right = false;
+        in.jumping = false;
+        in.shiftKeyDown = false;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
+        if (inputLocked()) {
+            event.setCanceled(true);
+            event.setSwingHand(false);
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void onScroll(InputEvent.MouseScrollingEvent event) {
+        if (localCast() != null) event.setCanceled(true); // 奥義の間は持ち替えない
+    }
+}

@@ -1,0 +1,16 @@
+{
+  "variants": {
+    "axis=y": {
+      "model": "katanacraft:block/urushi_log"
+    },
+    "axis=z": {
+      "model": "katanacraft:block/urushi_log",
+      "x": 90
+    },
+    "axis=x": {
+      "model": "katanacraft:block/urushi_log",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

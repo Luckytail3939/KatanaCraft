@@ -1,0 +1,28 @@
+{
+  "variants": {
+    "axis=y,sap=true": {
+      "model": "katanacraft:block/scarred_urushi_log_sap"
+    },
+    "axis=z,sap=true": {
+      "model": "katanacraft:block/scarred_urushi_log_sap",
+      "x": 90
+    },
+    "axis=x,sap=true": {
+      "model": "katanacraft:block/scarred_urushi_log_sap",
+      "x": 90,
+      "y": 90
+    },
+    "axis=y,sap=false": {
+      "model": "katanacraft:block/scarred_urushi_log_dry"
+    },
+    "axis=z,sap=false": {
+      "model": "katanacraft:block/scarred_urushi_log_dry",
+      "x": 90
+    },
+    "axis=x,sap=false": {
+      "model": "katanacraft:block/scarred_urushi_log_dry",
+      "x": 90,
+      "y": 90
+    }
+  }
+}

@@ -22,7 +22,8 @@ public enum KatanaAction {
     GUARD_BROKEN(0), // ガード崩し
     EXHAUSTED(0),    // 体幹不足で攻撃できなかった
     EMPOWERED(0),    // 弾きで刀が強化された
-    SHEATHE(0);      // 次の入力がなく納刀した（1・2段目、横薙ぎ、ガードの後）
+    SHEATHE(0),      // 次の入力がなく納刀した（1・2段目、横薙ぎ、ガードの後）
+    ULTIMATE(200);   // 奥義（刻断ち）。中身は UltimateManager が進める
 
     public final int duration;
 

@@ -92,6 +92,9 @@ public final class ClientDrawState {
                 if (e != null && e.until > t) e.until = t + SHEATHE_IN_TICKS;
             }
             case PARRY, GUARD_IMPACT -> draw(player, 0, t + REACTION_DRAW, true);
+            // 奥義: 正面でゆっくり抜き（DRAW）、ゆっくり納める（SHEATHE）
+            case ULTIMATE -> draw(player, luckytail.katanacraft.combat.UltimateManager.DRAW,
+                    t + luckytail.katanacraft.combat.UltimateManager.SHEATHE, false);
             case GUARD_BROKEN, EXHAUSTED, EMPOWERED -> {
             }
         }

@@ -1,0 +1,266 @@
+{
+  "parent": "minecraft:block/block",
+  "textures": {
+    "lacquer": "katanacraft:block/waza_dai_lacquer",
+    "cloth": "katanacraft:block/waza_dai_cloth",
+    "particle": "katanacraft:block/waza_dai_lacquer"
+  },
+  "elements": [
+    {
+      "from": [
+        1,
+        0,
+        3
+      ],
+      "to": [
+        15,
+        3,
+        13
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        3,
+        4
+      ],
+      "to": [
+        14,
+        4,
+        12
+      ],
+      "faces": {
+        "north": {
+          "texture": "#cloth"
+        },
+        "south": {
+          "texture": "#cloth"
+        },
+        "east": {
+          "texture": "#cloth"
+        },
+        "west": {
+          "texture": "#cloth"
+        },
+        "up": {
+          "texture": "#cloth"
+        },
+        "down": {
+          "texture": "#cloth"
+        }
+      }
+    },
+    {
+      "from": [
+        2,
+        4,
+        7
+      ],
+      "to": [
+        3.5,
+        12,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    },
+    {
+      "from": [
+        12.5,
+        4,
+        7
+      ],
+      "to": [
+        14,
+        12,
+        9
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    },
+    {
+      "from": [
+        1.5,
+        9,
+        6
+      ],
+      "to": [
+        4,
+        10,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        9,
+        6
+      ],
+      "to": [
+        14.5,
+        10,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    },
+    {
+      "from": [
+        1.5,
+        11,
+        6
+      ],
+      "to": [
+        4,
+        12,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    },
+    {
+      "from": [
+        12,
+        11,
+        6
+      ],
+      "to": [
+        14.5,
+        12,
+        10
+      ],
+      "faces": {
+        "north": {
+          "texture": "#lacquer"
+        },
+        "south": {
+          "texture": "#lacquer"
+        },
+        "east": {
+          "texture": "#lacquer"
+        },
+        "west": {
+          "texture": "#lacquer"
+        },
+        "up": {
+          "texture": "#lacquer"
+        },
+        "down": {
+          "texture": "#lacquer"
+        }
+      }
+    }
+  ]
+}

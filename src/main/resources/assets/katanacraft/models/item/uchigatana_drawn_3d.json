@@ -1,0 +1,7 @@
+{
+  "parent": "katanacraft:item/shiden_drawn_3d",
+  "textures": {
+    "0": "katanacraft:item/uchigatana_model",
+    "particle": "katanacraft:item/uchigatana_model"
+  }
+}

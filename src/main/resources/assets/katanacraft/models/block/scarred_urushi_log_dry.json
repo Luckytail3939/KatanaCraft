@@ -1,0 +1,7 @@
+{
+  "parent": "minecraft:block/cube_column",
+  "textures": {
+    "end": "katanacraft:block/urushi_log_top",
+    "side": "katanacraft:block/scarred_urushi_log_dry"
+  }
+}

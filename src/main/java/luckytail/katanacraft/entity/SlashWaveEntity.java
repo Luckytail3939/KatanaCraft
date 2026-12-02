@@ -125,6 +125,10 @@ public class SlashWaveEntity extends Projectile {
             e.invulnerableTime = 0;
             DamageSource src = damageSources().mobProjectile(this, owner instanceof LivingEntity le ? le : null);
             if (e.hurt(src, damage)) {
+                // 光波が当たった時も、奥義のゲージがたまる
+                if (owner instanceof net.minecraft.server.level.ServerPlayer sp) {
+                    luckytail.katanacraft.combat.CombatManager.addUltGauge(sp, luckytail.katanacraft.combat.CombatManager.ULT_PER_HIT);
+                }
                 Vec3 dir = motion.normalize();
                 e.knockback(0.5, -dir.x, -dir.z);
                 ((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK,

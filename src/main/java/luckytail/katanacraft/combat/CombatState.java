@@ -38,6 +38,11 @@ public class CombatState {
     public int empoweredTicks;       // >0 なら強化状態（残りtick）
     public boolean artEmpowered;     // 実行中の固有技が強化版か
 
+    // 奥義のゲージ（0〜CombatManager.ULT_GAUGE_MAX）
+    public float ultGauge;
+    public boolean lastUltEquipped;  // HUDへ送った値（持ち替えで変わったら送り直す）
+    public int lastStars = -1;
+
     public boolean forcedCrouch;     // 突進連撃のタメ中、低い姿勢を強制している
 
     public boolean dirty = true;

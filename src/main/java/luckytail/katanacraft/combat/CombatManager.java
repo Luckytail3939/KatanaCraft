@@ -2,6 +2,10 @@ package luckytail.katanacraft.combat;
 
 import luckytail.katanacraft.Config;
 import luckytail.katanacraft.item.KatanaItem;
+import luckytail.katanacraft.item.ShidenItem;
+import luckytail.katanacraft.soul.KatanaSoul;
+import luckytail.katanacraft.soul.KatanaTechnique;
+import net.minecraft.world.item.ItemStack;
 import luckytail.katanacraft.network.ModNetwork;
 import luckytail.katanacraft.network.S2CActionPacket;
 import luckytail.katanacraft.network.S2CCombatStatePacket;
@@ -51,6 +55,41 @@ public final class CombatManager {
     private static final int SHEATHE_AFTER_GUARD = 8;
     private static final DustParticleOptions EMPOWER_DUST = new DustParticleOptions(new Vector3f(0.75F, 0.5F, 1.0F), 0.9F);
 
+    // ---- 奥義のゲージ ----
+    public static final float ULT_GAUGE_MAX = 100F;
+    /** 攻撃（斬撃・光波）が敵1体に当たるごと */
+    public static final float ULT_PER_HIT = 1.5F;
+    /** 弾き（パリィ）1回ごと */
+    public static final float ULT_PER_PARRY = 8F;
+
+    /** 奥義を装備した紫電を持っているか */
+    public static boolean ultEquipped(ServerPlayer p) {
+        ItemStack s = p.getMainHandItem();
+        return s.getItem() instanceof ShidenItem && KatanaSoul.isActive(s, KatanaTechnique.TOKITACHI);
+    }
+
+    public static void addUltGauge(ServerPlayer p, float amount) {
+        if (!ultEquipped(p) || UltimateManager.isBusy(p)) return;
+        CombatState s = get(p);
+        float before = s.ultGauge;
+        s.ultGauge = Math.min(ULT_GAUGE_MAX, s.ultGauge + amount);
+        if (before < ULT_GAUGE_MAX && s.ultGauge >= ULT_GAUGE_MAX) {
+            AttackHelper.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.7F, 0.6F);
+            AttackHelper.sound(p, SoundEvents.AMETHYST_BLOCK_RESONATE, 1F, 0.6F);
+        }
+        if ((int) before != (int) s.ultGauge) s.dirty = true;
+    }
+
+    /** 奥義を始める（条件の確認は UltimateManager.tryStart） */
+    public static void beginUltimate(ServerPlayer p) {
+        CombatState s = get(p);
+        s.ultGauge = 0F;
+        s.runes.clear();
+        s.parryTicks = 0;
+        s.guardHeld = false;
+        startAction(p, s, KatanaAction.ULTIMATE, KatanaAction.ULTIMATE.duration);
+    }
+
     public static CombatState get(ServerPlayer p) {
         return STATES.computeIfAbsent(p.getUUID(), k -> new CombatState());
     }
@@ -72,6 +111,7 @@ public final class CombatManager {
     // ------------------------------------------------------------------
 
     public static void onInput(ServerPlayer p, InputType input) {
+        if (UltimateManager.isBusy(p)) return;
         if (p.isSpectator() || !KatanaItem.isHoldingKatana(p) || isStunned(p)) return;
         CombatState s = get(p);
         if (s.action != null) {
@@ -83,6 +123,7 @@ public final class CombatManager {
     }
 
     public static void onGuardInput(ServerPlayer p, boolean down) {
+        if (UltimateManager.isBusy(p)) return;
         CombatState s = get(p);
         if (down && !s.guardHeld) {
             if (KatanaItem.isHoldingKatana(p) && !isStunned(p)) {
@@ -92,7 +133,7 @@ public final class CombatManager {
                 }
                 s.lastGuardPressTick = p.tickCount;
                 // ガードはモーションをキャンセルできる（ルーンはリセット）
-                if (s.action != null && s.action != KatanaAction.ART) {
+                if (s.action != null && s.action != KatanaAction.ART && s.action != KatanaAction.ULTIMATE) {
                     s.action = null;
                     s.buffered = null;
                 }
@@ -216,6 +257,7 @@ public final class CombatManager {
     // ------------------------------------------------------------------
 
     public static void tick(ServerPlayer p) {
+        if (UltimateManager.isFrozen(p)) return; // 止まった時の中にいる
         CombatState s = get(p);
         boolean holding = KatanaItem.isHoldingKatana(p);
         float max = maxPosture();
@@ -235,7 +277,9 @@ public final class CombatManager {
         // モーション進行
         if (s.action != null) {
             KatanaAction a = s.action;
-            if (a == KatanaAction.ART) {
+            if (a == KatanaAction.ULTIMATE) {
+                // 奥義は UltimateManager が進める
+            } else if (a == KatanaAction.ART) {
                 ((KatanaItem) p.getMainHandItem().getItem()).artTick(p, s.actionTick, s.artEmpowered);
             } else {
                 KatanaMoves.tick(p, a, s.actionTick);
@@ -284,6 +328,15 @@ public final class CombatManager {
         if (s.artCooldown > 0) {
             s.artCooldown--;
             if (s.artCooldown == 0) s.dirty = true;
+        }
+
+        // 奥義を装備した紫電に持ち替えた / 八芒星が変わった → HUD を更新
+        boolean ultEq = ultEquipped(p);
+        int stars = KatanaSoul.stars(p.getMainHandItem());
+        if (ultEq != s.lastUltEquipped || stars != s.lastStars) {
+            s.lastUltEquipped = ultEq;
+            s.lastStars = stars;
+            s.dirty = true;
         }
 
         // 体幹の自然回復
@@ -341,7 +394,9 @@ public final class CombatManager {
         ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new S2CCombatStatePacket(
                 Math.max(0, s.posture), maxPosture(), s.isGuarding(), runes, seqLen,
                 s.runeTimer, s.artCooldown, Config.ART_COOLDOWN_TICKS.get(), s.artFiredPending,
-                s.parryStacks, Config.PARRIES_TO_EMPOWER.get(), s.empoweredTicks, Config.EMPOWER_DURATION_TICKS.get()));
+                s.parryStacks, Config.PARRIES_TO_EMPOWER.get(), s.empoweredTicks, Config.EMPOWER_DURATION_TICKS.get(),
+                ultEquipped(p), KatanaSoul.stars(p.getMainHandItem()), s.ultGauge / ULT_GAUGE_MAX,
+                UltimateManager.isBusy(p)));
 
         if (s.artFiredPending) {
             s.artFiredPending = false;
@@ -369,12 +424,13 @@ public final class CombatManager {
      * LivingAttackEvent から呼ぶ。弾きが成立したら true（攻撃は無効化される）。
      */
     public static boolean tryParry(ServerPlayer p, DamageSource src) {
-        if (!KatanaItem.isHoldingKatana(p) || isStunned(p)) return false;
+        if (!KatanaItem.isHoldingKatana(p) || isStunned(p) || UltimateManager.isBusy(p)) return false;
         CombatState s = get(p);
         if (s.parryTicks <= 0 || !isGuardable(p, src)) return false;
 
         // --- 弾き成功 ---
         s.guardCount = 0;
+        addUltGauge(p, ULT_PER_PARRY);
         addParryStack(p, s);
         s.posture = Math.min(maxPosture(), s.posture + Config.PARRY_POSTURE_RECOVER.get().floatValue());
         s.dirty = true;

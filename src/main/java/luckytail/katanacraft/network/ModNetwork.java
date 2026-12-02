@@ -9,7 +9,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class ModNetwork {
     private ModNetwork() {}
 
-    private static final String VERSION = "1";
+    private static final String VERSION = "3";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "main"),
@@ -33,5 +33,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(S2CActionPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(S2CActionPacket::encode).decoder(S2CActionPacket::new)
                 .consumerMainThread(S2CActionPacket::handle).add();
+        CHANNEL.messageBuilder(C2SForgeActionPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(C2SForgeActionPacket::encode).decoder(C2SForgeActionPacket::new)
+                .consumerMainThread(C2SForgeActionPacket::handle).add();
+        CHANNEL.messageBuilder(C2SUltimatePacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(C2SUltimatePacket::encode).decoder(C2SUltimatePacket::new)
+                .consumerMainThread(C2SUltimatePacket::handle).add();
+        CHANNEL.messageBuilder(S2CUltimatePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CUltimatePacket::encode).decoder(S2CUltimatePacket::new)
+                .consumerMainThread(S2CUltimatePacket::handle).add();
+        CHANNEL.messageBuilder(S2CFreezePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CFreezePacket::encode).decoder(S2CFreezePacket::new)
+                .consumerMainThread(S2CFreezePacket::handle).add();
     }
 }

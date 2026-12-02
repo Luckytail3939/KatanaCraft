@@ -2,7 +2,11 @@ package luckytail.katanacraft.client;
 
 import luckytail.katanacraft.Katanacraft;
 import luckytail.katanacraft.item.KatanaItem;
+import luckytail.katanacraft.client.screen.ForgeScreen;
+import luckytail.katanacraft.client.screen.TogiScreen;
 import luckytail.katanacraft.registry.ModEntities;
+import luckytail.katanacraft.registry.ModMenus;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.entity.player.PlayerRenderer;
 import net.minecraft.client.renderer.item.ItemProperties;
 import net.minecraft.resources.ResourceLocation;
@@ -26,6 +30,11 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
+            // 鍛冶の画面
+            MenuScreens.register(ModMenus.FORGE.get(), ForgeScreen::new);
+            MenuScreens.register(ModMenus.TOGI.get(), TogiScreen::new);
+            MenuScreens.register(ModMenus.WAZA.get(), luckytail.katanacraft.client.screen.WazaScreen::new);
+
             // 抜刀中は "katanacraft:drawn" = 1 → models/item/<刀>.json の overrides で抜刀モデルに切り替わる
             ResourceLocation drawn = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "drawn");
             for (Item item : ForgeRegistries.ITEMS.getValues()) {
@@ -65,6 +74,33 @@ public final class ClientModEvents {
         event.registerAbove(VanillaGuiOverlay.EXPERIENCE_BAR.id(), "posture", KatanaHud.POSTURE);
         // 画面中央下部のルーン
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "runes", KatanaHud.RUNES);
+        // ホットバーの右に奥義のゲージ（奥義を装備した紫電を持っている時）
+        event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "ult_gauge", luckytail.katanacraft.client.ult.UltHud.GAUGE);
+    }
+
+    /** 地上の空の描き方（止まった時の中では雨や雪も止まる。それ以外はバニラのまま） */
+    @SubscribeEvent
+    public static void onDimensionEffects(net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent event) {
+        event.register(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD_EFFECTS,
+                new luckytail.katanacraft.client.ult.FrozenWeather());
+    }
+
+    /** 奥義の演出用の粒子 */
+    @SubscribeEvent
+    public static void onRegisterParticles(net.minecraftforge.client.event.RegisterParticleProvidersEvent event) {
+        event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.GLOW.get(), luckytail.katanacraft.client.particle.FxParticles.GlowProvider::new);
+        event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.MIST.get(), luckytail.katanacraft.client.particle.FxParticles.MistProvider::new);
+        event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.ASH.get(), luckytail.katanacraft.client.particle.FxParticles.AshProvider::new);
+    }
+
+    /** 止まった時の白黒シェーダー */
+    @SubscribeEvent
+    public static void onRegisterShaders(net.minecraftforge.client.event.RegisterShadersEvent event) throws java.io.IOException {
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "domain_gray"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.ult.UltRenderer.GRAY_SHADER = s);
+        luckytail.katanacraft.client.ult.VfxBridge.clearCache();
     }
 
     @SubscribeEvent

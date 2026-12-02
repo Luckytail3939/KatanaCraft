@@ -71,6 +71,16 @@ public final class ClientForgeEvents {
         Minecraft mc = Minecraft.getInstance();
         boolean used = false;
 
+        // 奥義: 溜め終えて右クリックで発動
+        if (press && matches(mc.options.keyUse, key) && luckytail.katanacraft.client.ult.UltClient.tryRelease()) {
+            return true;
+        }
+        // 奥義の間・止まった時の中では刀の操作はできない
+        if (luckytail.katanacraft.client.ult.UltClient.inputLocked()) {
+            if (!press) { LIGHT.reset(); HEAVY.reset(); setGuard(false); }
+            return press && (matches(mc.options.keyAttack, key) || matches(mc.options.keyUse, key));
+        }
+
         if (matches(ClientKeys.GUARD, key)) {
             if (press) {
                 if (canGuard(mc)) {

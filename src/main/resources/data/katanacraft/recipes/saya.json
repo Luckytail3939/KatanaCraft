@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "I",
+    "L",
+    "U"
+  ],
+  "key": {
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "L": {
+      "item": "minecraft:birch_log"
+    },
+    "U": {
+      "item": "katanacraft:urushi_bucket"
+    }
+  },
+  "result": {
+    "item": "katanacraft:saya"
+  }
+}

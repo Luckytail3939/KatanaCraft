@@ -30,6 +30,20 @@ public final class ClientKatanaState {
     public static long empowerStart = -1000;  // 強化された瞬間（演出用）
     public static long exhaustedTime = -1000; // 体幹不足で攻撃が出なかった瞬間
 
+    // 奥義
+    public static boolean ultEquipped;
+    public static int ultStars;
+    public static float ultGauge;          // 0〜1
+    public static float displayUltGauge;   // 表示用
+    public static boolean ultBusy;
+    public static long ultFullTime = -1000;   // 満タンになった瞬間
+    public static long starTime = -1000;      // 星が灯った瞬間
+    public static int lastStar = -1;          // 最後に灯った星の番号
+
+    public static boolean ultReady() {
+        return ultEquipped && !ultBusy && ultStars >= 8 && ultGauge >= 0.999F;
+    }
+
     public static boolean isEmpowered() {
         return empoweredTicks > 0;
     }
@@ -51,6 +65,12 @@ public final class ClientKatanaState {
         parriesToEmpower = Math.max(1, p.parriesToEmpower);
         empoweredTicks = p.empoweredTicks;
         empowerDuration = Math.max(1, p.empowerDuration);
+        if (p.ultStars > ultStars && p.ultEquipped) { starTime = clientTicks; lastStar = p.ultStars - 1; }
+        if (p.ultGauge >= 0.999F && ultGauge < 0.999F) ultFullTime = clientTicks;
+        ultEquipped = p.ultEquipped;
+        ultStars = p.ultStars;
+        ultGauge = p.ultGauge;
+        ultBusy = p.ultBusy;
 
         byte[] incoming = p.runes.length > MAX_RUNES ? java.util.Arrays.copyOf(p.runes, MAX_RUNES) : p.runes;
         for (int i = 0; i < incoming.length; i++) {
@@ -71,5 +91,6 @@ public final class ClientKatanaState {
         if (runeTimer > 0) runeTimer--;
         if (empoweredTicks > 0) empoweredTicks--;
         displayPosture += (posture - displayPosture) * 0.35F;
+        displayUltGauge += (ultGauge - displayUltGauge) * 0.25F;
     }
 }

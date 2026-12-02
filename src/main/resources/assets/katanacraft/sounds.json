@@ -1,0 +1,14 @@
+{
+  "ult.rift_shatter": {
+    "subtitle": "subtitles.katanacraft.ult.rift_shatter",
+    "sounds": [ { "name": "katanacraft:ult/rift_shatter", "stream": false } ]
+  },
+  "ult.time_resume_explosion": {
+    "subtitle": "subtitles.katanacraft.ult.time_resume_explosion",
+    "sounds": [ { "name": "katanacraft:ult/time_resume_explosion", "stream": false } ]
+  },
+  "ult.time_resume_slowmo": {
+    "subtitle": "subtitles.katanacraft.ult.time_resume_slowmo",
+    "sounds": [ { "name": "katanacraft:ult/time_resume_slowmo", "stream": false } ]
+  }
+}

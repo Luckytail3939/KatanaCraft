@@ -1,8 +1,19 @@
 package luckytail.katanacraft.registry;
 
 import luckytail.katanacraft.Katanacraft;
+import luckytail.katanacraft.item.BlueprintItem;
+import luckytail.katanacraft.item.ForgeHammerItem;
+import luckytail.katanacraft.item.ForgedPartItem;
+import luckytail.katanacraft.item.IronSandItem;
+import luckytail.katanacraft.item.MagnetCoreItem;
+import luckytail.katanacraft.item.SteelItem;
+import luckytail.katanacraft.item.StrongMagnetItem;
 import luckytail.katanacraft.item.ShidenItem;
+import luckytail.katanacraft.item.TooltipItem;
+import luckytail.katanacraft.item.UchigatanaItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemNameBlockItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.item.Rarity;
 import net.minecraft.world.item.Tiers;
 import net.minecraftforge.registries.DeferredRegister;
@@ -16,4 +27,100 @@ public class ModItems {
     public static final RegistryObject<Item> SHIDEN = ITEMS.register("shiden",
             () -> new ShidenItem(Tiers.DIAMOND, 4, -2.2F,
                     new Item.Properties().rarity(Rarity.RARE)));
+
+    /** 打刀: 紫電の素材を使わずに鍛えた刀（作業台で組み付けると出来る） */
+    public static final RegistryObject<Item> UCHIGATANA = ITEMS.register("uchigatana",
+            () -> new UchigatanaItem(Tiers.IRON, 4, -2.2F, new Item.Properties().rarity(Rarity.UNCOMMON)));
+
+    // ---- 鍛冶 ----
+    /** 鍛冶槌: 鍛冶場のブロックを右クリックすると鍛冶の画面が開く */
+    public static final RegistryObject<Item> FORGE_HAMMER = ITEMS.register("forge_hammer",
+            () -> new ForgeHammerItem(new Item.Properties().durability(512)));
+    /** 設計図（NBTで種類を持つ。宝箱から見つかる） */
+    public static final RegistryObject<Item> BLUEPRINT = ITEMS.register("blueprint",
+            () -> new BlueprintItem(new Item.Properties().stacksTo(1)));
+
+    // ---- 鍛冶で作る部品（出来栄えを持つ） ----
+    public static final RegistryObject<Item> IRON_ROD = ITEMS.register("iron_rod",
+            () -> new ForgedPartItem(new Item.Properties(), "tooltip.katanacraft.iron_rod"));
+    public static final RegistryObject<Item> COPPER_WIRE = ITEMS.register("copper_wire",
+            () -> new ForgedPartItem(new Item.Properties(), "tooltip.katanacraft.copper_wire"));
+
+    // ---- 磁石と砂鉄 ----
+    /** 磁石の芯（未着磁）: 置いて雷を落とす */
+    public static final RegistryObject<Item> MAGNET_CORE = ITEMS.register("magnet_core",
+            () -> new MagnetCoreItem(ModBlocks.MAGNET_CORE.get(), new Item.Properties().stacksTo(1)));
+    /** 強力磁石: 川で使うと砂鉄が取れる */
+    public static final RegistryObject<Item> STRONG_MAGNET = ITEMS.register("strong_magnet",
+            () -> new StrongMagnetItem(new Item.Properties().durability(96).rarity(Rarity.UNCOMMON)));
+    /** 砂鉄（純度つき） */
+    public static final RegistryObject<Item> IRON_SAND = ITEMS.register("iron_sand",
+            () -> new IronSandItem(new Item.Properties()));
+
+    // ---- 玉鋼 ----
+    public static final RegistryObject<Item> TAMAHAGANE = ITEMS.register("tamahagane",
+            () -> new SteelItem(new Item.Properties(), "tooltip.katanacraft.tamahagane", false));
+    public static final RegistryObject<Item> SHIDEN_TAMAHAGANE = ITEMS.register("shiden_tamahagane",
+            () -> new SteelItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.shiden_tamahagane", false));
+    // ---- 刀の鍛錬（中身は SteelData。紫電の素材なら名前に「紫電の」が付く） ----
+    public static final RegistryObject<Item> KAWAGANE = ITEMS.register("kawagane",
+            () -> new SteelItem(new Item.Properties().stacksTo(16), "tooltip.katanacraft.kawagane", true));
+    public static final RegistryObject<Item> SHINGANE = ITEMS.register("shingane",
+            () -> new SteelItem(new Item.Properties().stacksTo(16), "tooltip.katanacraft.shingane", true));
+    public static final RegistryObject<Item> KOBUSE_BILLET = ITEMS.register("kobuse_billet",
+            () -> new SteelItem(new Item.Properties().stacksTo(1), "tooltip.katanacraft.kobuse_billet", true));
+    public static final RegistryObject<Item> BLADE_HIZUKURI = ITEMS.register("blade_hizukuri",
+            () -> new SteelItem(new Item.Properties().stacksTo(1), "tooltip.katanacraft.blade_hizukuri", true));
+    public static final RegistryObject<Item> BLADE_TSUCHIOKI = ITEMS.register("blade_tsuchioki",
+            () -> new SteelItem(new Item.Properties().stacksTo(1), "tooltip.katanacraft.blade_tsuchioki", true));
+    public static final RegistryObject<Item> BLADE_YAKIIRE = ITEMS.register("blade_yakiire",
+            () -> new SteelItem(new Item.Properties().stacksTo(1), "tooltip.katanacraft.blade_yakiire", true));
+    public static final RegistryObject<Item> BLADE_ARATOGI = ITEMS.register("blade_aratogi",
+            () -> new SteelItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON), "tooltip.katanacraft.blade_aratogi", true));
+    public static final RegistryObject<Item> BLADE_TOGI = ITEMS.register("blade_togi",
+            () -> new SteelItem(new Item.Properties().stacksTo(1).rarity(Rarity.RARE), "tooltip.katanacraft.blade_togi", true));
+    /** 折れた刀: 耐久が尽きた刀。魂を残しており、鍛冶場で再鍛造できる */
+    public static final RegistryObject<Item> BROKEN_KATANA = ITEMS.register("broken_katana",
+            () -> new luckytail.katanacraft.item.BrokenKatanaItem(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)));
+    // ---- 拵え（刀の外装） ----
+    /** 鍔: 鍛冶場で打って焼き入れする。出来栄えを持つ */
+    public static final RegistryObject<Item> TSUBA = ITEMS.register("tsuba",
+            () -> new ForgedPartItem(new Item.Properties().stacksTo(16), "tooltip.katanacraft.tsuba"));
+    /** 柄: 鮫皮・クモの糸・白樺の原木から作業台で作る */
+    public static final RegistryObject<Item> TSUKA = ITEMS.register("tsuka",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.katanacraft.tsuka"));
+    /** 鞘: 鉄インゴット・白樺の原木・漆入りバケツを縦に積んで作る */
+    public static final RegistryObject<Item> SAYA = ITEMS.register("saya",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.katanacraft.saya"));
+    /** 鮫皮（エイの皮）。今はクリエイティブのみ。のちにエイのモブから取れるようにする */
+    public static final RegistryObject<Item> SAMEGAWA = ITEMS.register("samegawa",
+            () -> new TooltipItem(new Item.Properties(), "tooltip.katanacraft.samegawa"));
+
+    /** 荒研ぎの道具 */
+    public static final RegistryObject<Item> WHETSTONE = ITEMS.register("whetstone",
+            () -> new TooltipItem(new Item.Properties(), "tooltip.katanacraft.whetstone"));
+    public static final RegistryObject<Item> SANDPAPER = ITEMS.register("sandpaper",
+            () -> new TooltipItem(new Item.Properties(), "tooltip.katanacraft.sandpaper"));
+
+    /** 雷獣のコア（今はクリエイティブのみ。のちに雷獣モブから落とす予定） */
+    public static final RegistryObject<Item> RAIJU_CORE = ITEMS.register("raiju_core",
+            () -> new TooltipItem(new Item.Properties().rarity(Rarity.EPIC), "tooltip.katanacraft.raiju_core") {
+                @Override
+                public boolean isFoil(net.minecraft.world.item.ItemStack stack) {
+                    return true;
+                }
+            });
+
+    // ---- 素材 ----
+    /** 椿の実: 植えると椿になる。臼ですりつぶすと椿油になる */
+    public static final RegistryObject<Item> TSUBAKI_SEEDS = ITEMS.register("tsubaki_seeds",
+            () -> new ItemNameBlockItem(ModBlocks.TSUBAKI_BUSH.get(), new Item.Properties()));
+    /** 椿油（瓶）: みずぶねに注いで焼き入れの油にする */
+    public static final RegistryObject<Item> TSUBAKI_OIL = ITEMS.register("tsubaki_oil",
+            () -> new TooltipItem(new Item.Properties().stacksTo(16).craftRemainder(Items.GLASS_BOTTLE),
+                    "tooltip.katanacraft.tsubaki_oil"));
+    /** 漆入りバケツ: 傷付いた漆の原木から採る */
+    public static final RegistryObject<Item> URUSHI_BUCKET = ITEMS.register("urushi_bucket",
+            () -> new TooltipItem(new Item.Properties().stacksTo(1).craftRemainder(Items.BUCKET),
+                    "tooltip.katanacraft.urushi_bucket"));
 }

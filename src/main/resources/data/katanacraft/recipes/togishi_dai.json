@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " W ",
+    "PPP",
+    "L L"
+  ],
+  "key": {
+    "W": {
+      "item": "katanacraft:whetstone"
+    },
+    "P": {
+      "tag": "minecraft:planks"
+    },
+    "L": {
+      "tag": "minecraft:logs"
+    }
+  },
+  "result": {
+    "item": "katanacraft:togishi_dai"
+  }
+}

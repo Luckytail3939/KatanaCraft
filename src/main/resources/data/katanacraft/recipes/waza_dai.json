@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    " A ",
+    "UBU",
+    "LLL"
+  ],
+  "key": {
+    "A": {
+      "item": "minecraft:amethyst_shard"
+    },
+    "U": {
+      "item": "katanacraft:urushi_bucket"
+    },
+    "B": {
+      "item": "minecraft:purple_wool"
+    },
+    "L": {
+      "item": "katanacraft:urushi_log"
+    }
+  },
+  "result": {
+    "item": "katanacraft:waza_dai"
+  }
+}

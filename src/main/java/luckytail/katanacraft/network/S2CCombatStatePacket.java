@@ -23,10 +23,15 @@ public class S2CCombatStatePacket {
     public final int parriesToEmpower;
     public final int empoweredTicks;
     public final int empowerDuration;
+    public final boolean ultEquipped;
+    public final int ultStars;
+    public final float ultGauge;
+    public final boolean ultBusy;
 
     public S2CCombatStatePacket(float posture, float maxPosture, boolean guarding, byte[] runes, int sequenceLength,
                                 int runeTimer, int artCooldown, int artCooldownMax, boolean artFired,
-                                int parryStacks, int parriesToEmpower, int empoweredTicks, int empowerDuration) {
+                                int parryStacks, int parriesToEmpower, int empoweredTicks, int empowerDuration,
+                                boolean ultEquipped, int ultStars, float ultGauge, boolean ultBusy) {
         this.posture = posture;
         this.maxPosture = maxPosture;
         this.guarding = guarding;
@@ -40,6 +45,10 @@ public class S2CCombatStatePacket {
         this.parriesToEmpower = parriesToEmpower;
         this.empoweredTicks = empoweredTicks;
         this.empowerDuration = empowerDuration;
+        this.ultEquipped = ultEquipped;
+        this.ultStars = ultStars;
+        this.ultGauge = ultGauge;
+        this.ultBusy = ultBusy;
     }
 
     public S2CCombatStatePacket(FriendlyByteBuf buf) {
@@ -56,6 +65,10 @@ public class S2CCombatStatePacket {
         this.parriesToEmpower = buf.readVarInt();
         this.empoweredTicks = buf.readVarInt();
         this.empowerDuration = buf.readVarInt();
+        this.ultEquipped = buf.readBoolean();
+        this.ultStars = buf.readVarInt();
+        this.ultGauge = buf.readFloat();
+        this.ultBusy = buf.readBoolean();
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -72,6 +85,10 @@ public class S2CCombatStatePacket {
         buf.writeVarInt(parriesToEmpower);
         buf.writeVarInt(empoweredTicks);
         buf.writeVarInt(empowerDuration);
+        buf.writeBoolean(ultEquipped);
+        buf.writeVarInt(ultStars);
+        buf.writeFloat(ultGauge);
+        buf.writeBoolean(ultBusy);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {

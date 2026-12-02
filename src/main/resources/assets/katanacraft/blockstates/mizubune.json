@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "level=0,water=false": {
+      "model": "katanacraft:block/mizubune"
+    },
+    "level=1,water=false": {
+      "model": "katanacraft:block/mizubune_oil_1"
+    },
+    "level=2,water=false": {
+      "model": "katanacraft:block/mizubune_oil_2"
+    },
+    "level=3,water=false": {
+      "model": "katanacraft:block/mizubune_oil_3"
+    },
+    "level=4,water=false": {
+      "model": "katanacraft:block/mizubune_oil_4"
+    },
+    "level=0,water=true": {
+      "model": "katanacraft:block/mizubune"
+    },
+    "level=1,water=true": {
+      "model": "katanacraft:block/mizubune_water_1"
+    },
+    "level=2,water=true": {
+      "model": "katanacraft:block/mizubune_water_2"
+    },
+    "level=3,water=true": {
+      "model": "katanacraft:block/mizubune_water_3"
+    },
+    "level=4,water=true": {
+      "model": "katanacraft:block/mizubune_water_4"
+    }
+  }
+}

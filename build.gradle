@@ -131,6 +131,13 @@ repositories {
         name "KosmX's maven"
         url 'https://maven.kosmx.dev/'
     }
+
+    // Modrinth の maven（AAA Particles / Architectury API）
+    maven {
+        name "Modrinth"
+        url 'https://api.modrinth.com/maven'
+        content { includeGroup "maven.modrinth" }
+    }
 }
 
 dependencies {
@@ -143,6 +150,11 @@ dependencies {
 
     // Player Animation Library: プレイヤーの体をキーフレームアニメーションで動かす
     implementation fg.deobf("dev.kosmx.player-anim:player-animation-lib-forge:1.0.2-rc1+1.20")
+
+    // AAA Particles（Effekseer のエフェクトを出す）。コードからは直接参照しない（VfxBridge が自動で見つける）ので、
+    // 開発中のゲームで動かすためだけに入れる。無くても起動はでき、その場合は手描きの演出になる
+    runtimeOnly fg.deobf("maven.modrinth:aaa-particles:1.20.1-1.4.10-forge")
+    runtimeOnly fg.deobf("maven.modrinth:architectury-api:9.2.14+forge")
 
     // Example mod dependency with JEI - using fg.deobf() ensures the dependency is remapped to your development mappings
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime
