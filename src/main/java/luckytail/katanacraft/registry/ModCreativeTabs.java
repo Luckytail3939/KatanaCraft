@@ -56,6 +56,7 @@ public class ModCreativeTabs {
                 output.accept(ModBlocks.URUSHI_LEAVES.get());
                 output.accept(ModBlocks.URUSHI_SAPLING.get());
                 output.accept(ModItems.URUSHI_BUCKET.get());
+                output.accept(ModItems.TSUBAKI_BUSH.get());
                 output.accept(ModItems.TSUBAKI_SEEDS.get());
                 output.accept(ModBlocks.USU.get());
                 output.accept(ModItems.TSUBAKI_OIL.get());

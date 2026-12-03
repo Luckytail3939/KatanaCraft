@@ -55,7 +55,7 @@ public final class UltRenderer {
     public static void onStage(RenderLevelStageEvent event) {
         if (UltClient.DOMAINS.isEmpty() && UltClient.charge <= 0F && UltClient.lockedId < 0 && ScorchMarks.isEmpty()) return;
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
-            grayPass(event.getPartialTick());
+            grayPass(event.getPartialTick(), event.getPoseStack(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
             Vec3 cp = event.getCamera().getPosition();
             ScorchMarks.render(event.getPoseStack(), cp, event.getPartialTick());
@@ -128,12 +128,7 @@ public final class UltRenderer {
         if (dom == null || alpha <= 0.01F) return;
         Minecraft mc = Minecraft.getInstance();
         Vec3 cp = camera.getPosition();
-        Vec3 fw = dom.forward();
-        Vec3 right = new Vec3(-fw.z, 0, fw.x);
-        double side = Math.toRadians(MOON_RIGHT_DEG);
-        Vec3 f = fw.scale(Math.cos(side)).add(right.scale(Math.sin(side)));
-        double el = Math.toRadians(MOON_ELEVATION_DEG);
-        Vec3 dir = new Vec3(f.x * Math.cos(el), Math.sin(el), f.z * Math.cos(el));
+        Vec3 dir = moonDir(dom);
         double dist = Math.max(60, mc.gameRenderer.getDepthFar() * 0.45);
         Vec3 c = cp.add(dir.scale(dist));
         double rad = dist * Math.tan(Math.toRadians(MOON_SIZE_DEG));
@@ -151,15 +146,21 @@ public final class UltRenderer {
         // にじむ赤い光: 月の縁から外側にだけ、淡く広げる（月面には重ねない＝模様を消さない）
         mat = m;
         vc = src.getBuffer(FxTypes.GLOW);
-        int n = 48;
-        double inner = rad * 0.6, outer = rad * 1.7;
-        float ha = alpha * 0.22F;
-        for (int i = 0; i < n; i++) {
-            double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
-            Vec3 d0 = left.scale(Math.cos(a0)).add(up.scale(Math.sin(a0)));
-            Vec3 d1 = left.scale(Math.cos(a1)).add(up.scale(Math.sin(a1)));
-            v(c.add(d0.scale(inner)), BLOOD, ha); v(c.add(d1.scale(inner)), BLOOD, ha);
-            v(c.add(d1.scale(outer)), BLOOD_DARK, 0F); v(c.add(d0.scale(outer)), BLOOD_DARK, 0F);
+        // 月のすぐ外の明るさは変えずに、遠くまでなだらかに薄れていく（光の範囲を広く）
+        int n = 64;
+        double[] radii = {0.6, 1.1, 1.9, 3.0, 4.4, 6.0};
+        float[] alphas = {0.22F, 0.15F, 0.09F, 0.045F, 0.018F, 0F};
+        int[] cols = {BLOOD, BLOOD, BLOOD_DARK, BLOOD_DARK, BLOOD_DARK, BLOOD_DARK};
+        for (int k = 0; k < radii.length - 1; k++) {
+            double ri = rad * radii[k], ro = rad * radii[k + 1];
+            float ai = alpha * alphas[k], ao = alpha * alphas[k + 1];
+            for (int i = 0; i < n; i++) {
+                double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;
+                Vec3 d0 = left.scale(Math.cos(a0)).add(up.scale(Math.sin(a0)));
+                Vec3 d1 = left.scale(Math.cos(a1)).add(up.scale(Math.sin(a1)));
+                v(c.add(d0.scale(ri)), cols[k], ai); v(c.add(d1.scale(ri)), cols[k], ai);
+                v(c.add(d1.scale(ro)), cols[k + 1], ao); v(c.add(d0.scale(ro)), cols[k + 1], ao);
+            }
         }
         src.endBatch(FxTypes.GLOW);
         // 月面（海やクレーターの模様）。絵の明るさに赤を掛け、絵の丸い形のとおりに貼る
@@ -184,11 +185,13 @@ public final class UltRenderer {
 
     // ------------------------------------------------------------------ 白黒
 
-    private static void grayPass(float partial) {
+    private static void grayPass(float partial, PoseStack ps, Matrix4f proj) {
         if (GRAY_SHADER == null) return;
         Minecraft mc = Minecraft.getInstance();
         Vec3 cp = mc.gameRenderer.getMainCamera().getPosition();
         float radius = -1F, invert = 0F;
+        UltClient.ClientDomain mirrorDom = null;
+        float mirror = 0F;
         for (UltClient.ClientDomain d : UltClient.DOMAINS) {
             boolean inside = d.local || UltClient.frozenLocal || cp.distanceTo(d.center) <= d.radius + 1;
             if (!inside) continue;
@@ -204,6 +207,8 @@ public final class UltRenderer {
             } else {
                 continue;
             }
+            mirrorDom = d;
+            mirror = sr < 0 ? 1F : Math.max(0F, 1F - sr / 14F);
             break;
         }
         if (radius < 0) return;
@@ -211,13 +216,14 @@ public final class UltRenderer {
         RenderTarget main = mc.getMainRenderTarget();
         if (copy == null || copy.width != main.width || copy.height != main.height) {
             if (copy != null) copy.destroyBuffers();
-            copy = new TextureTarget(main.width, main.height, false, Minecraft.ON_OSX);
+            copy = new TextureTarget(main.width, main.height, true, Minecraft.ON_OSX);
         }
         // 今の画面を写し取り、写しを読みながら白黒にして描き戻す
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.frameBufferId);
         GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, copy.width, copy.height,
                 GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
+        copy.copyDepthFrom(main); // 鏡の反射に使う奥行き
         main.bindWrite(false);
 
         RenderSystem.disableDepthTest();
@@ -229,6 +235,7 @@ public final class UltRenderer {
         GRAY_SHADER.safeGetUniform("Radius").set(radius);
         GRAY_SHADER.safeGetUniform("Invert").set(invert);
         GRAY_SHADER.safeGetUniform("Aspect").set(main.width / (float) Math.max(1, main.height));
+        setupMirror(mirrorDom, mirror, cp, ps, proj, partial);
         BufferBuilder b = Tesselator.getInstance().getBuilder();
         b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         b.vertex(-1, -1, 0).uv(0, 0).endVertex();
@@ -239,6 +246,42 @@ public final class UltRenderer {
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
         RenderSystem.enableDepthTest();
+    }
+
+    /** 鏡の地面（ウユニ塩湖）の設定。領域が広がるのに合わせて鏡も広がり、時が動き出すと消える */
+    private static void setupMirror(UltClient.ClientDomain d, float mirror, Vec3 cp, PoseStack ps, Matrix4f proj, float partial) {
+        ShaderInstance sh = GRAY_SHADER;
+        Minecraft mc = Minecraft.getInstance();
+        if (d == null) mirror = 0F;
+        sh.safeGetUniform("Mirror").set(mirror);
+        if (d == null) return;
+        float r = d.resumeAt >= 0 ? d.radius : d.radius * easeOut(seg(d.time(partial), 0, UltimateManager.EXPAND));
+        if (UltMarble.active() && UltMarble.covers(d.center.x + 1.0e5, d.center.z)) r = 1.0e5F; // 結界が地平線まで広がったら、鏡も果てまで
+        sh.safeGetUniform("MirrorR").set(r);
+        sh.safeGetUniform("Center").set((float) (d.center.x - cp.x), (float) (d.center.y - cp.y), (float) (d.center.z - cp.z));
+        if (d.targetId >= 0) sh.safeGetUniform("Target").set((float) (d.targetPos.x - cp.x), (float) (d.targetPos.y - cp.y), (float) (d.targetPos.z - cp.z));
+        else sh.safeGetUniform("Target").set(0F, -9999F, 1.0e5F);
+        Vec3 md = moonDir(d);
+        sh.safeGetUniform("MoonDir").set((float) md.x, (float) md.y, (float) md.z);
+        sh.safeGetUniform("MoonSize").set((float) (0.62 * Math.tan(Math.toRadians(MOON_SIZE_DEG))));
+        sh.safeGetUniform("Time").set(d.time(partial) / 20F);
+        Matrix4f view = new Matrix4f(ps.last().pose());
+        sh.safeGetUniform("ViewM").set(view);
+        sh.safeGetUniform("InvViewM").set(new Matrix4f(view).invert());
+        sh.safeGetUniform("ProjM").set(proj);
+        sh.safeGetUniform("InvProjM").set(new Matrix4f(proj).invert());
+        RenderSystem.setShaderTexture(1, copy.getDepthTextureId());
+        RenderSystem.setShaderTexture(2, mc.getTextureManager().getTexture(MOON).getId());
+    }
+
+    /** 血の月の方向（技を放つ方向から MOON_RIGHT_DEG 右、高さ MOON_ELEVATION_DEG） */
+    static Vec3 moonDir(UltClient.ClientDomain d) {
+        Vec3 fw = d.forward();
+        Vec3 right = new Vec3(-fw.z, 0, fw.x);
+        double side = Math.toRadians(MOON_RIGHT_DEG);
+        Vec3 f = fw.scale(Math.cos(side)).add(right.scale(Math.sin(side)));
+        double el = Math.toRadians(MOON_ELEVATION_DEG);
+        return new Vec3(f.x * Math.cos(el), Math.sin(el), f.z * Math.cos(el));
     }
 
     // ------------------------------------------------------------------ 光の演出（帯）
@@ -337,14 +380,15 @@ public final class UltRenderer {
         Vec3 c = d.center.add(0, 0.06, 0);
         float rot = t * 0.01F;
         float a = 0.75F * alpha;
-        // 太い光のにじみ ＋ 芯
-        flatRing(c, r, 0.9, 128, rot, PURPLE, a * 0.25F);
-        flatRing(c, r, 0.22, 128, rot, VIOLET, a);
-        flatRing(c, r * 0.93, 0.08, 128, rot, VIOLET, a * 0.8F);
-        octagram(c, r * 0.93, 0.4, rot, PURPLE, a * 0.25F);
-        octagram(c, r * 0.93, 0.12, rot, VIOLET, a * 0.8F);
-        flatRing(c, r * 0.42, 0.1, 64, -rot, VIOLET, a);
-        octagram(c, r * 0.42, 0.08, -rot * 2F + 0.2F, WHITE, a * 0.6F);
+        // 太い光のにじみ ＋ 芯（領域が広いので、線の太さは半径に合わせる）
+        double w = Math.max(1.0, r / 20.0);
+        flatRing(c, r, 0.9 * w, 256, rot, PURPLE, a * 0.25F);
+        flatRing(c, r, 0.22 * w, 256, rot, VIOLET, a);
+        flatRing(c, r * 0.93, 0.08 * w, 256, rot, VIOLET, a * 0.8F);
+        octagram(c, r * 0.93, 0.4 * w, rot, PURPLE, a * 0.25F);
+        octagram(c, r * 0.93, 0.12 * w, rot, VIOLET, a * 0.8F);
+        flatRing(c, r * 0.42, 0.1 * w, 128, -rot, VIOLET, a);
+        octagram(c, r * 0.42, 0.08 * w, -rot * 2F + 0.2F, WHITE, a * 0.6F);
         // 八芒星の頂点から立ちのぼる光
         float pillar = (1F - seg(t, 10, 50)) * alpha;
         if (pillar > 0) {
@@ -352,8 +396,8 @@ public final class UltRenderer {
                 double ang = rot + Math.PI * 2 * i / 8;
                 Vec3 p = c.add(Math.cos(ang) * r * 0.93, 0, Math.sin(ang) * r * 0.93);
                 for (int k = 0; k < 2; k++) {
-                    Vec3 side = k == 0 ? new Vec3(0.25, 0, 0) : new Vec3(0, 0, 0.25);
-                    Vec3 top = p.add(0, 6, 0);
+                    Vec3 side = k == 0 ? new Vec3(0.25 * w, 0, 0) : new Vec3(0, 0, 0.25 * w);
+                    Vec3 top = p.add(0, 6 + r * 0.15, 0);
                     v(p.subtract(side), VIOLET, 0.5F * pillar); v(p.add(side), VIOLET, 0.5F * pillar);
                     v(top.add(side), VIOLET, 0F); v(top.subtract(side), VIOLET, 0F);
                 }
@@ -490,7 +534,7 @@ public final class UltRenderer {
         if (id < 0 || mc.level == null || mc.player == null) return;
         Entity e = mc.level.getEntity(id);
         if (e == null) return;
-        Vec3 c = e.getPosition(partial).add(0, e.getBbHeight() * 0.5, 0);
+        Vec3 c = e.getPosition(partial).add(0, e.getBbHeight() * 0.5 + UltMarble.offset(e, partial), 0);
         float t = mc.player.tickCount + partial;
         float since = UltClient.lockTime < 0 ? 99 : (luckytail.katanacraft.client.ClientKatanaState.clientTicks - UltClient.lockTime + partial);
         double size = e.getBbHeight() * 0.55 + 0.4 + Math.max(0, 1 - since / 5F) * 1.2; // 狙った瞬間は大きく、すぼまる
@@ -555,20 +599,23 @@ public final class UltRenderer {
             float rad = d.radius * easeOut(seg(t, 0, UltimateManager.EXPAND));
             if (t <= UltimateManager.EXPAND + 1) {
                 // 広がる縁に、光の粒とモヤ
-                for (int i = 0; i < 28; i++) {
+                for (int i = 0; i < 60; i++) {
                     double ang = r.nextDouble() * Math.PI * 2;
-                    Vec3 p = d.center.add(Math.cos(ang) * rad, 0.2 + r.nextDouble() * 0.6, Math.sin(ang) * rad);
-                    glow(p, new Vec3(Math.cos(ang) * 0.05, 0.03 + r.nextDouble() * 0.05, Math.sin(ang) * 0.05), r.nextBoolean() ? VIOLET : PURPLE, 0.25F, 20 + r.nextInt(15));
+                    Vec3 p = d.center.add(Math.cos(ang) * rad, 0.2 + r.nextDouble() * 1.5, Math.sin(ang) * rad);
+                    glow(p, new Vec3(Math.cos(ang) * 0.05, 0.03 + r.nextDouble() * 0.05, Math.sin(ang) * 0.05), r.nextBoolean() ? VIOLET : PURPLE,
+                            0.25F + rad / 120F, 20 + r.nextInt(15));
                 }
                 for (int i = 0; i < 6; i++) {
                     double ang = r.nextDouble() * Math.PI * 2;
-                    mist(d.center.add(Math.cos(ang) * rad, 0.5, Math.sin(ang) * rad), new Vec3(0, 0.02, 0), PURPLE, 2.2F, 40);
+                    mist(d.center.add(Math.cos(ang) * rad, 0.5, Math.sin(ang) * rad), new Vec3(0, 0.02, 0), PURPLE, 2.2F + rad / 25F, 40);
                 }
             } else if (t < UltimateManager.RESUME) {
-                // 止まった時の中に漂う光
-                for (int i = 0; i < 3; i++) {
-                    double ang = r.nextDouble() * Math.PI * 2, dist = Math.sqrt(r.nextDouble()) * d.radius;
-                    glow(d.center.add(Math.cos(ang) * dist, 0.3 + r.nextDouble() * 3, Math.sin(ang) * dist), Vec3.ZERO, VIOLET, 0.12F, 50);
+                // 止まった時の中に漂う光（領域が広いので、見ている人の周り40mに）
+                Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
+                for (int i = 0; i < 5; i++) {
+                    double ang = r.nextDouble() * Math.PI * 2, dist = Math.sqrt(r.nextDouble()) * 40;
+                    Vec3 p = new Vec3(eye.x + Math.cos(ang) * dist, d.center.y + 0.3 + r.nextDouble() * 4, eye.z + Math.sin(ang) * dist);
+                    if (p.distanceTo(d.center) < d.radius) glow(p, Vec3.ZERO, VIOLET, 0.12F, 50);
                 }
                 if (r.nextInt(2) == 0) {
                     double ang = r.nextDouble() * Math.PI * 2;

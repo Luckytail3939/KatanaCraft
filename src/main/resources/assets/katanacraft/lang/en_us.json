@@ -247,5 +247,8 @@
   "gui.katanacraft.ult.release": "Right-click",
   "subtitles.katanacraft.ult.rift_shatter": "Space shatters",
   "subtitles.katanacraft.ult.time_resume_explosion": "Massive explosion",
-  "subtitles.katanacraft.ult.time_resume_slowmo": "Time resumes"
+  "subtitles.katanacraft.ult.time_resume_slowmo": "Time resumes",
+  "subtitles.katanacraft.ult.title_hit": "Technique name strikes",
+  "subtitles.katanacraft.ult.title_cut": "Technique name is cut",
+  "biome.katanacraft.urushi_grove": "Urushi Grove"
 }

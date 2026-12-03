@@ -65,7 +65,14 @@ public final class UltClient {
             this.center = p.center;
             this.yaw = p.yaw;
             this.targetId = p.targetId;
-            this.targetPos = p.targetPos;
+            Vec3 tp = p.targetPos;
+            // 固有結界では、狙った敵は湖面（技を放つ者の足元の高さ）に立って見える。演出もそこに合わせる
+            net.minecraft.client.multiplayer.ClientLevel lv = net.minecraft.client.Minecraft.getInstance().level;
+            if (lv != null && p.targetId >= 0) {
+                double g = UltMarble.ground(lv, tp.x, tp.y, tp.z);
+                tp = new Vec3(tp.x, tp.y + (p.center.y - g), tp.z);
+            }
+            this.targetPos = tp;
             this.radius = p.radius;
             this.start = now;
         }

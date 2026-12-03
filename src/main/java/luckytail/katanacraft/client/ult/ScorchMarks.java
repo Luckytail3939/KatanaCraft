@@ -243,6 +243,7 @@ public final class ScorchMarks {
 
     private static void vert(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 p, float u, float v, int light, float alpha, boolean ember) {
         int c = (int) (Mth.clamp(alpha, 0F, 1F) * 255);
+        p = UltMarble.snap(p, 0.05); // 固有結界の中では湖面に貼る
         // 燃えさし（eyes）は加算なので、明るさを色で表す
         vc.vertex(m, (float) p.x, (float) p.y, (float) p.z)
                 .color(ember ? c : 255, ember ? c : 255, ember ? c : 255, ember ? 255 : c)

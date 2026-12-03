@@ -20,6 +20,12 @@ public final class ModSounds {
     /** 時が動き出す（スローモーションの終わり。最後に向かって盛り上がる音なので、少し前から鳴らす） */
     public static final RegistryObject<SoundEvent> TIME_RESUME_SLOWMO = register("ult.time_resume_slowmo");
 
+    /** 技名が1文字ずつ刻まれる「ダッ」（墨が飛び散る音から作った短い一撃） */
+    public static final RegistryObject<SoundEvent> TITLE_HIT = register("ult.title_hit");
+
+    /** 技名が斬り口で斬られる音（一番鋭いところが鳴り始めから約0.45秒後） */
+    public static final RegistryObject<SoundEvent> TITLE_CUT = register("ult.title_cut");
+
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, name)));
     }

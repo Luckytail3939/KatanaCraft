@@ -116,6 +116,10 @@ public class ModItems {
     public static final RegistryObject<Item> TSUBAKI_SEEDS = ITEMS.register("tsubaki_seeds",
             () -> new ItemNameBlockItem(ModBlocks.TSUBAKI_BUSH.get(), new Item.Properties()));
     /** 椿油（瓶）: みずぶねに注いで焼き入れの油にする */
+    /** 育ち切った椿をそのまま置く（クリエイティブ・建築用） */
+    public static final RegistryObject<Item> TSUBAKI_BUSH = ITEMS.register("tsubaki_bush",
+            () -> new luckytail.katanacraft.item.TsubakiBushItem(ModBlocks.TSUBAKI_BUSH.get(), new Item.Properties()));
+
     public static final RegistryObject<Item> TSUBAKI_OIL = ITEMS.register("tsubaki_oil",
             () -> new TooltipItem(new Item.Properties().stacksTo(16).craftRemainder(Items.GLASS_BOTTLE),
                     "tooltip.katanacraft.tsubaki_oil"));

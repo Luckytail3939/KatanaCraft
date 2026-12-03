@@ -85,6 +85,10 @@ public final class UltSounds {
         if (t >= UltimateManager.RESUME - 38 && d.resumeAt < 0 && d.once("s_slowmo")) {
             play(d, ModSounds.TIME_RESUME_SLOWMO.get(), 4F, 1F, c);
         }
+        // 文字が斬られる音: 一番鋭いところ（鳴り始めから約0.45秒＝9tick）が斬る瞬間に来るよう、少し前から鳴らす
+        if (t >= UltimateManager.TITLE_CUT - 9 && d.resumeAt < 0 && d.once("s_cut")) {
+            play(d, ModSounds.TITLE_CUT.get(), 1F, 1F, c);
+        }
         if (t >= UltimateManager.SHEATHE && d.once("s_sheathe")) {
             play(d, SoundEvents.ARMOR_EQUIP_IRON, 1.2F, 1.8F, c);
             play(d, SoundEvents.ANVIL_PLACE, 0.4F, 2F, c); // 鍔鳴り

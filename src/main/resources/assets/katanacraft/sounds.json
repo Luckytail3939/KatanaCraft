@@ -1,14 +1,47 @@
 {
   "ult.rift_shatter": {
     "subtitle": "subtitles.katanacraft.ult.rift_shatter",
-    "sounds": [ { "name": "katanacraft:ult/rift_shatter", "stream": false } ]
+    "sounds": [
+      {
+        "name": "katanacraft:ult/rift_shatter",
+        "stream": false
+      }
+    ]
   },
   "ult.time_resume_explosion": {
     "subtitle": "subtitles.katanacraft.ult.time_resume_explosion",
-    "sounds": [ { "name": "katanacraft:ult/time_resume_explosion", "stream": false } ]
+    "sounds": [
+      {
+        "name": "katanacraft:ult/time_resume_explosion",
+        "stream": false
+      }
+    ]
   },
   "ult.time_resume_slowmo": {
     "subtitle": "subtitles.katanacraft.ult.time_resume_slowmo",
-    "sounds": [ { "name": "katanacraft:ult/time_resume_slowmo", "stream": false } ]
+    "sounds": [
+      {
+        "name": "katanacraft:ult/time_resume_slowmo",
+        "stream": false
+      }
+    ]
+  },
+  "ult.title_hit": {
+    "subtitle": "subtitles.katanacraft.ult.title_hit",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/title_hit",
+        "stream": false
+      }
+    ]
+  },
+  "ult.title_cut": {
+    "subtitle": "subtitles.katanacraft.ult.title_cut",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/title_cut",
+        "stream": false
+      }
+    ]
   }
 }

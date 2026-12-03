@@ -68,3 +68,10 @@ mandatory = true
 versionRange = "*"
 ordering = "NONE"
 side = "BOTH"
+# TerraBlender（漆椿の森を出すのに使う。遊ぶ人も入れる必要がある）
+[[dependencies."${mod_id}"]]
+modId = "terrablender"
+mandatory = true
+versionRange = "[3.0.1,)"
+ordering = "AFTER"
+side = "BOTH"

@@ -50,8 +50,8 @@ import java.util.UUID;
  *   DRAW        体の正面でゆっくりと抜刀
  *   SLASH       両手で縦に一刀両断 → 光波がロックオンした敵へ飛ぶ
  *   HIT         光波が届き、空間を引き裂く（ダメージはまだ入らず、溜まる）
- *   SHEATHE     ゆっくりと納刀
- *   RESUME      鍔が鳴った瞬間に時が動き出し、溜まったダメージがまとめて入る
+ *   SHEATHE     ゆっくりと納刀し、鍔が鳴る。技名「理外・刻断ち」が浮かぶ
+ *   RESUME      一拍おいて技名が斬り口で割れ、時が動き出す。溜まったダメージがまとめて入る
  *   END         おしまい
  */
 public final class UltimateManager {
@@ -65,11 +65,23 @@ public final class UltimateManager {
     public static final int WAVE_TICKS = 12;
     public static final int HIT = SLASH + WAVE_TICKS;
     public static final int SHEATHE = 186;
-    public static final int RESUME = 188;
-    public static final int END = 200;
+    /** 鍔が鳴って（チン）から、技名の1文字目が出るまでの間（0.5秒） */
+    public static final int TITLE_DELAY = 10;
+    /** 技名の1文字目から最後の文字（ち）までの時間（UltTitle.REVEAL の最後と同じ） */
+    public static final int TITLE_LENGTH = 22;
+    /** 最後の文字が出てから、文字が斬られるまでの一呼吸（1秒） */
+    public static final int TITLE_BREATH = 20;
+    /** 文字が斬られてから、時が動き出す（大爆発）まで（0.4秒。この間に文字が割れてずれる） */
+    public static final int CUT_TO_RESUME = 8;
+    /** 鍔が鳴ってから時が動き出すまで: チン → 間 → ダダ、ダダダ → 一呼吸 → 斬 → 爆発 */
+    public static final int TITLE_HOLD = TITLE_DELAY + TITLE_LENGTH + TITLE_BREATH + CUT_TO_RESUME;
+    /** 文字が斬られる瞬間 */
+    public static final int TITLE_CUT = SHEATHE + TITLE_DELAY + TITLE_LENGTH + TITLE_BREATH;
+    public static final int RESUME = SHEATHE + TITLE_HOLD;
+    public static final int END = RESUME + 12;
 
     /** 領域の半径（ブロック） */
-    public static final float RADIUS = 20F;
+    public static final float RADIUS = 200F;
     /** ロックオンできる距離（射程） */
     public static final double LOCK_RANGE = 100;
     /** ロックオンしていない時、光波が飛ぶ距離 */
@@ -190,7 +202,7 @@ public final class UltimateManager {
     private static void broadcast(Domain d, int event) {
         S2CUltimatePacket pkt = new S2CUltimatePacket(event, d.casterId, d.center, d.yaw, d.targetId, d.targetPos, RADIUS);
         for (ServerPlayer sp : d.level.players()) {
-            if (sp.distanceToSqr(d.center) < 128 * 128) ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), pkt);
+            if (sp.distanceToSqr(d.center) < (RADIUS + 64) * (RADIUS + 64)) ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), pkt);
         }
     }
 
@@ -228,7 +240,8 @@ public final class UltimateManager {
         caster.setDeltaMovement(0, Math.min(0, caster.getDeltaMovement().y), 0);
 
         if (!d.resumed) {
-            freezeInside(d, caster);
+            // 広がっている間は毎tick、広がり切ったら5tickごとに、新しく入ってきたものを止める（範囲が広いので軽くする）
+            if (d.tick <= EXPAND + 1 || d.tick % 5 == 0) freezeInside(d, caster);
             holdFrozen(d);
         }
 

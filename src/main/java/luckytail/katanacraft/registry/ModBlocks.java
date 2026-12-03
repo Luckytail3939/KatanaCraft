@@ -44,7 +44,7 @@ public class ModBlocks {
     public static final RegistryObject<Block> URUSHI_SAPLING = register("urushi_sapling",
             () -> new SaplingBlock(new UrushiTreeGrower(), BlockBehaviour.Properties.copy(Blocks.OAK_SAPLING)));
 
-    // ---- 椿（アイテムは「椿の実」で植える。ブロック自体のアイテムは無し） ----
+    // ---- 椿（普段は「椿の実」で植える。育ち切った椿を置くアイテム tsubaki_bush は ModItems） ----
     public static final RegistryObject<Block> TSUBAKI_BUSH = BLOCKS.register("tsubaki_bush",
             () -> new TsubakiBushBlock(BlockBehaviour.Properties.copy(Blocks.SWEET_BERRY_BUSH).mapColor(MapColor.PLANT)));
 

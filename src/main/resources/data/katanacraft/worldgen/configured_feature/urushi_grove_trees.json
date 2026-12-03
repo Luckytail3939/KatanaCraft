@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:random_selector",
+  "config": {
+    "features": [
+      { "chance": 0.08, "feature": "minecraft:fancy_oak_checked" },
+      { "chance": 0.15, "feature": "minecraft:oak_checked" },
+      { "chance": 0.08, "feature": "minecraft:birch_checked" }
+    ],
+    "default": "katanacraft:urushi_tree_checked"
+  }
+}

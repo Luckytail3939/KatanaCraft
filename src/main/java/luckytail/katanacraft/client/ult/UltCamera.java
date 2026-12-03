@@ -33,7 +33,7 @@ import net.minecraftforge.fml.common.Mod;
  *  4. 84〜90    背後から寄る。斬る瞬間に画角を一気に絞る
  *  5. 90〜HIT+4 光波を後ろから追いかける
  *  6. 〜140     裂けた空間を、敵の横から
- *  7. 〜192     背中越しに、遠くの裂け目と、ゆっくりした納刀
+ *  7. 〜時が動き出す  背中越しに、遠くの裂け目と、ゆっくりした納刀。鍔が鳴ると技名が浮かぶ
  *  8. 〜200     いつもの視点へ戻る
  * 各ショットの位置は「使用者の足元」「正面」「右」「上」を基準にした相対値なので、数字を変えれば調整できる。
  */
@@ -161,16 +161,16 @@ public final class UltCamera {
             Vec3 side = df.scale(-Math.cos(ang) * dist).add(dr.scale(Math.sin(ang) * dist + 6));
             return new Shot(tgt.add(side).add(up.scale(3)), tgt.add(up.scale(15)), 78F, 0F);
         }
-        if (t < 192) {
-            float u = smooth(seg(t, 140, 192));
+        if (t < UltimateManager.RESUME + 4) {
+            float u = smooth(seg(t, 140, UltimateManager.RESUME + 4));
             Vec3 a = o.add(f.scale(-2.9)).add(up.scale(2.0)).add(r.scale(-1.0));
             Vec3 b = o.add(f.scale(-2.3)).add(up.scale(1.85)).add(r.scale(-0.85));
             return new Shot(lerp(a, b, u), o.add(f.scale(7)).add(up.scale(1.3)), 64F, 0F);
         }
         // いつもの視点へ
         Minecraft mc = Minecraft.getInstance();
-        float u = smooth(seg(t, 192, UltimateManager.END));
-        Shot last = shot(d, 191.9F, partial);
+        float u = smooth(seg(t, UltimateManager.RESUME + 4, UltimateManager.END));
+        Shot last = shot(d, UltimateManager.RESUME + 3.9F, partial);
         Vec3 eye = mc.player.getEyePosition(partial);
         Vec3 look = eye.add(mc.player.getViewVector(partial).scale(8));
         return new Shot(lerp(last.pos(), eye, u), lerp(last.look(), look, u), Mth.lerp(u, last.fov(), (float) (double) mc.options.fov().get()), 0F);
@@ -208,7 +208,7 @@ public final class UltCamera {
 
         float t = active.time(partial);
         Shot s = shot(active, t, partial);
-        Vec3 pos = t < 192 ? unclip(active.center.add(0, 1.5, 0), s.pos()) : s.pos();
+        Vec3 pos = t < UltimateManager.RESUME + 4 ? unclip(active.center.add(0, 1.5, 0), s.pos()) : s.pos();
         double feetY = pos.y - camEye; // 入れ物の位置は足元。目の高さ分下げる
         cam.setPos(pos.x, feetY, pos.z);
         cam.xo = cam.xOld = pos.x;

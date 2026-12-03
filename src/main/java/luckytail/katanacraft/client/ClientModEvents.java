@@ -100,6 +100,10 @@ public final class ClientModEvents {
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "domain_gray"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
                 s -> luckytail.katanacraft.client.ult.UltRenderer.GRAY_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "ult_marble"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.ult.UltMarble.SHADER = s);
         luckytail.katanacraft.client.ult.VfxBridge.clearCache();
     }
 

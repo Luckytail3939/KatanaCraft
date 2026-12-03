@@ -57,5 +57,7 @@ public class Katanacraft {
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(ModNetwork::register);
+        // 漆椿の森を世界に出す（TerraBlender）
+        event.enqueueWork(luckytail.katanacraft.worldgen.KatanaRegion::register);
     }
 }

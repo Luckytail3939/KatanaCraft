@@ -8,11 +8,26 @@
     "fragment": "katanacraft:domain_gray",
     "attributes": [ "Position", "UV0" ],
     "samplers": [
-        { "name": "Sampler0" }
+        { "name": "Sampler0" },
+        { "name": "Sampler1" },
+        { "name": "Sampler2" }
     ],
     "uniforms": [
         { "name": "Radius", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "Invert", "type": "float", "count": 1, "values": [ 0.0 ] },
-        { "name": "Aspect", "type": "float", "count": 1, "values": [ 1.0 ] }
+        { "name": "Aspect", "type": "float", "count": 1, "values": [ 1.0 ] },
+        { "name": "Mirror", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "MirrorR", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Center", "type": "float", "count": 3, "values": [ 0.0, 0.0, 0.0 ] },
+        { "name": "Target", "type": "float", "count": 3, "values": [ 0.0, -9999.0, 0.0 ] },
+        { "name": "MoonDir", "type": "float", "count": 3, "values": [ 0.0, 1.0, 0.0 ] },
+        { "name": "MoonSize", "type": "float", "count": 1, "values": [ 0.2 ] },
+        { "name": "MoonColor", "type": "float", "count": 3, "values": [ 0.88, 0.2, 0.16 ] },
+        { "name": "SkyColor", "type": "float", "count": 3, "values": [ 0.05, 0.015, 0.02 ] },
+        { "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "ProjM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },
+        { "name": "InvProjM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },
+        { "name": "ViewM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },
+        { "name": "InvViewM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] }
     ]
 }
