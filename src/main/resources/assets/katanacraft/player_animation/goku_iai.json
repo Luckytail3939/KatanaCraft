@@ -1,0 +1,378 @@
+{
+ "version": 1,
+ "name": "goku_iai",
+ "author": "katanacraft",
+ "description": "紫電・極磁雷葬: 鞘に納めたまま柄に手を掛け、低く沈み込んで溜める（居合の構え。踏み込みの瞬間に抜刀）",
+ "emote": {
+  "isLoop": "true",
+  "returnTick": 12,
+  "beginTick": 0,
+  "endTick": 14,
+  "stopTick": 15,
+  "degrees": true,
+  "easeBeforeKeyframe": true,
+  "nsfw": false,
+  "moves": [
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "body": {
+     "pitch": -30.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "body": {
+     "yaw": 14.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "head": {
+     "pitch": -34.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "head": {
+     "yaw": -10.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "pitch": -30.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "roll": -46.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "pitch": 173.8
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "roll": 9.1
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "pitch": -20.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "roll": 9.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightLeg": {
+     "pitch": -50.0
+    }
+   },
+   {
+    "tick": 0,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftLeg": {
+     "pitch": 42.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "body": {
+     "pitch": -35.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "body": {
+     "yaw": 14.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "head": {
+     "pitch": -34.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "head": {
+     "yaw": -10.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "pitch": -30.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "roll": -46.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "pitch": 173.8
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "roll": 9.1
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "pitch": -20.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "roll": 9.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightLeg": {
+     "pitch": -55.0
+    }
+   },
+   {
+    "tick": 8,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftLeg": {
+     "pitch": 46.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "body": {
+     "pitch": -35.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "body": {
+     "yaw": 14.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "head": {
+     "pitch": -34.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "head": {
+     "yaw": -10.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "pitch": -30.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightArm": {
+     "roll": -46.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "pitch": 173.8
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightItem": {
+     "roll": 9.1
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "pitch": -20.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "yaw": 0.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftArm": {
+     "roll": 9.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "rightLeg": {
+     "pitch": -55.0
+    }
+   },
+   {
+    "tick": 14,
+    "easing": "INOUTSINE",
+    "turn": 0,
+    "leftLeg": {
+     "pitch": 46.0
+    }
+   }
+  ]
+ }
+}

@@ -40,8 +40,57 @@ public final class ClientKatanaState {
     public static long starTime = -1000;      // 星が灯った瞬間
     public static int lastStar = -1;          // 最後に灯った星の番号
 
+    /** 右クリック / 左クリックで放つ奥義（KatanaTechnique の番号、-1 で無し） */
+    public static int ultUse = -1, ultAttack = -1;
+    /** 迅雷降臨の最中 */
+    public static boolean jinrai;
+
+    /** 八芒星で選んでいる星（装備している技の並び順） */
+    public static int selectedSlot;
+    public static long selectTime = -1000;
+
+    /** 手に持つ紫電に装備している、シフトで溜めて放つ技（並び順 = 八芒星の星） */
+    public static java.util.List<luckytail.katanacraft.soul.KatanaTechnique> ultSlots() {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p == null || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.ShidenItem)) return java.util.List.of();
+        net.minecraft.world.item.ItemStack st = p.getMainHandItem();
+        java.util.List<luckytail.katanacraft.soul.KatanaTechnique> out = new java.util.ArrayList<>();
+        for (luckytail.katanacraft.soul.KatanaTechnique t : luckytail.katanacraft.soul.KatanaSoul.equipped(st)) {
+            if (t.isUltimate() && luckytail.katanacraft.soul.KatanaSoul.learned(st, t)) out.add(t);
+        }
+        return out;
+    }
+
+    /** 選んでいる技（無ければ null） */
+    @javax.annotation.Nullable
+    public static luckytail.katanacraft.soul.KatanaTechnique selectedTech() {
+        java.util.List<luckytail.katanacraft.soul.KatanaTechnique> l = ultSlots();
+        if (l.isEmpty()) return null;
+        selectedSlot = Math.floorMod(selectedSlot, l.size());
+        return l.get(selectedSlot);
+    }
+
+    /** そのボタンで放つ奥義（無ければ null） */
+    @javax.annotation.Nullable
+    public static luckytail.katanacraft.soul.KatanaTechnique ultFor(int button) {
+        int i = button == luckytail.katanacraft.soul.KatanaTechnique.BIND_USE ? ultUse : ultAttack;
+        luckytail.katanacraft.soul.KatanaTechnique[] all = luckytail.katanacraft.soul.KatanaTechnique.values();
+        return i >= 0 && i < all.length ? all[i] : null;
+    }
+
+    /** その奥義を今放てるか */
+    public static boolean techReady(@javax.annotation.Nullable luckytail.katanacraft.soul.KatanaTechnique t) {
+        return t != null && ultEquipped && !ultBusy && !jinrai && ultStars >= t.starCost && ultGauge >= 0.999F
+                && (t != luckytail.katanacraft.soul.KatanaTechnique.CHIKURAI || ultStars < luckytail.katanacraft.soul.KatanaSoul.MAX_STARS);
+    }
+
+    public static boolean readyFor(int button) {
+        return techReady(ultFor(button));
+    }
+
+    /** 選んでいる技を放てる */
     public static boolean ultReady() {
-        return ultEquipped && !ultBusy && ultStars >= 8 && ultGauge >= 0.999F;
+        return techReady(selectedTech());
     }
 
     public static boolean isEmpowered() {
@@ -71,6 +120,9 @@ public final class ClientKatanaState {
         ultStars = p.ultStars;
         ultGauge = p.ultGauge;
         ultBusy = p.ultBusy;
+        ultUse = p.ultUse;
+        ultAttack = p.ultAttack;
+        jinrai = p.jinrai;
 
         byte[] incoming = p.runes.length > MAX_RUNES ? java.util.Arrays.copyOf(p.runes, MAX_RUNES) : p.runes;
         for (int i = 0; i < incoming.length; i++) {

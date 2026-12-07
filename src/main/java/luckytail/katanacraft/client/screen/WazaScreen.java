@@ -27,7 +27,10 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
     private static final int C_PANEL = 0xFF231B2B, C_EDGE_HI = 0xFF5E4A72, C_EDGE_LO = 0xFF100B15;
     private static final int C_TEXT = 0xFFEADFF5, C_DIM = 0xFF9A8AAA, C_GOLD = 0xFFF2D45C, C_LOCK = 0xFF5C5066, C_PURPLE = 0xFFB98CFF;
 
-    private static final int LIST_X = 76, LIST_Y = 22, LIST_W = 172, ROW_H = 26;
+    private static final int LIST_X = 76, LIST_Y = 22, LIST_W = 172, ROW_H = 24;
+    /** 一度に見える技の数（多い時はホイールで送る） */
+    private static final int VISIBLE = 4;
+    private int scroll;
 
     public WazaScreen(WazaMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -44,7 +47,9 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         renderTooltip(g, mouseX, mouseY);
         int row = rowAt(mouseX, mouseY);
         KatanaTechnique[] all = KatanaTechnique.values();
-        if (row >= 0 && row < all.length) {
+        if (bindAt(mouseX, mouseY) >= 0) {
+            g.renderTooltip(font, font.split(Component.translatable("gui.katanacraft.waza.bind_hint"), 200), mouseX, mouseY);
+        } else if (row >= 0 && row < all.length) {
             g.renderTooltip(font, font.split(all[row].description(), 200), mouseX, mouseY);
         }
     }
@@ -86,9 +91,15 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         // 技の一覧
         KatanaTechnique[] all = KatanaTechnique.values();
         int hover = rowAt(mouseX, mouseY);
-        for (int i = 0; i < all.length; i++) {
+        scroll = Mth.clamp(scroll, 0, Math.max(0, all.length - VISIBLE));
+        if (all.length > VISIBLE) {
+            // 送れる向きの印
+            if (scroll > 0) g.drawString(font, "▲", x + LIST_X + LIST_W + 1, y + LIST_Y, C_DIM, false);
+            if (scroll < all.length - VISIBLE) g.drawString(font, "▼", x + LIST_X + LIST_W + 1, y + LIST_Y + VISIBLE * (ROW_H + 2) - 10, C_DIM, false);
+        }
+        for (int i = scroll; i < Math.min(all.length, scroll + VISIBLE); i++) {
             KatanaTechnique t = all[i];
-            int rx = x + LIST_X, ry = y + LIST_Y + i * (ROW_H + 2);
+            int rx = x + LIST_X, ry = y + LIST_Y + (i - scroll) * (ROW_H + 2);
             boolean allowed = has && t.allowedOn(k.getItem());
             boolean learned = has && KatanaSoul.learned(k, t);
             boolean on = learned && KatanaSoul.equipped(k).contains(t);
@@ -96,9 +107,9 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
             g.fill(rx, ry, rx + LIST_W, ry + ROW_H, on ? C_GOLD : 0xFF0E0A12);
             g.fill(rx + 1, ry + 1, rx + LIST_W - 1, ry + ROW_H - 1, bg);
             // 印
-            g.drawString(font, on ? "◆" : "◇", rx + 5, ry + 9, on ? C_GOLD : learned ? C_TEXT : C_LOCK, false);
+            g.drawString(font, on ? "◆" : "◇", rx + 5, ry + 8, on ? C_GOLD : learned ? C_TEXT : C_LOCK, false);
             Component name = learned || !has ? t.displayName() : Component.literal("？？？");
-            g.drawString(font, name, rx + 16, ry + 4, learned ? C_TEXT : C_LOCK, false);
+            g.drawString(font, name, rx + 16, ry + 3, learned ? C_TEXT : C_LOCK, false);
             Component sub;
             int subColor = C_DIM;
             if (!has) sub = Component.translatable("gui.katanacraft.waza.need", t.level);
@@ -106,31 +117,69 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
             else if (!learned) sub = Component.translatable("gui.katanacraft.waza.need", t.level);
             else if (on) { sub = Component.translatable("gui.katanacraft.waza.equipped"); subColor = C_GOLD; }
             else sub = Component.translatable("gui.katanacraft.waza.click");
-            small(g, sub, rx + 16, ry + 15, subColor);
-            if (t == KatanaTechnique.TOKITACHI && learned) {
-                drawStars(g, rx + LIST_W - 46, ry + 8, KatanaSoul.stars(k));
+            small(g, sub, rx + 16, ry + 14, subColor);
+            if (t.isUltimate() && learned) {
+                // 必要な八芒星（灯っている数）
+                drawStars(g, rx + LIST_W - 4 - t.starCost * 5, ry + 3, Math.min(KatanaSoul.stars(k), t.starCost), t.starCost);
+                // 八芒星のどの星に入っているか（装備した順）
+                if (on) {
+                    int slot = 0;
+                    for (KatanaTechnique e : KatanaSoul.equipped(k)) {
+                        if (e == t) break;
+                        if (e.isUltimate()) slot++;
+                    }
+                    Component bt = Component.translatable("gui.katanacraft.waza.star_slot", slot + 1);
+                    g.pose().pushPose();
+                    g.pose().translate(rx + LIST_W - 4 - font.width(bt) * 0.6F, ry + 14, 0);
+                    g.pose().scale(0.6F, 0.6F, 1F);
+                    g.drawString(font, bt, 0, 0, C_GOLD, false);
+                    g.pose().popPose();
+                }
             }
         }
     }
 
-    /** 八芒星の灯り（8つの点） */
-    private static void drawStars(GuiGraphics g, int x, int y, int lit) {
-        for (int i = 0; i < KatanaSoul.MAX_STARS; i++) {
+    /** 八芒星の灯り（必要な数だけの点） */
+    private static void drawStars(GuiGraphics g, int x, int y, int lit, int count) {
+        for (int i = 0; i < count; i++) {
             int px = x + i * 5;
             g.fill(px, y, px + 4, y + 4, i < lit ? 0xFFFFE680 : 0xFF3A3046);
         }
+    }
+
+    private static final int BIND_W = 50;
+
+    /** （旧）奥義のボタン切り替え。八芒星で選ぶ方式になったので使わない */
+    private int bindAt(double mx, double my) {
+        return -1;
     }
 
     private int rowAt(double mx, double my) {
         double rx = mx - leftPos - LIST_X, ry = my - topPos - LIST_Y;
         if (rx < 0 || rx >= LIST_W || ry < 0) return -1;
         int i = (int) (ry / (ROW_H + 2));
-        if (ry - i * (ROW_H + 2) >= ROW_H) return -1;
+        if (i >= VISIBLE || ry - i * (ROW_H + 2) >= ROW_H) return -1;
+        i += scroll;
         return i < KatanaTechnique.values().length ? i : -1;
     }
 
     @Override
+    public boolean mouseScrolled(double mx, double my, double delta) {
+        double rx = mx - leftPos - LIST_X, ry = my - topPos - LIST_Y;
+        if (rx >= 0 && rx < LIST_W + 10 && ry >= 0 && ry < VISIBLE * (ROW_H + 2)) {
+            scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, Math.max(0, KatanaTechnique.values().length - VISIBLE));
+            return true;
+        }
+        return super.mouseScrolled(mx, my, delta);
+    }
+
+    @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        int bindRow = bindAt(mx, my);
+        if (button == 0 && bindRow >= 0) {
+            ModNetwork.CHANNEL.sendToServer(new C2SForgeActionPacket(menu.containerId, WazaMenu.A_BIND, bindRow, 0, 0));
+            return true;
+        }
         int row = rowAt(mx, my);
         if (button == 0 && row >= 0 && menu.katana().getItem() instanceof KatanaItem) {
             ModNetwork.CHANNEL.sendToServer(new C2SForgeActionPacket(menu.containerId, WazaMenu.A_TOGGLE, row, 0, 0));

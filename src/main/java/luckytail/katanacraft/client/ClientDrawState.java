@@ -100,6 +100,14 @@ public final class ClientDrawState {
         }
     }
 
+    /** 技の都合で、納刀した状態から delay tick 後に抜き、duration tick まで抜いたままにする */
+    public static void forceDraw(Player player, int delay, int duration) {
+        long t = now();
+        Entry e = ENTRIES.computeIfAbsent(player.getId(), k -> new Entry());
+        e.from = t + delay;
+        e.until = t + duration;
+    }
+
     public static boolean isDrawn(LivingEntity entity) {
         long t = now();
         Minecraft mc = Minecraft.getInstance();

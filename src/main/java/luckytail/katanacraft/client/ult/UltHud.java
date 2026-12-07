@@ -47,7 +47,7 @@ public final class UltHud {
         boolean ready = ClientKatanaState.ultReady();
         float charge = Mth.lerp(partialTick, UltClient.chargeO, UltClient.charge);
 
-        if (full) drawMist(g, cx, cy, R, t, charge);
+        if (full && !ClientKatanaState.jinrai) drawMist(g, cx, cy, R, t, charge);
 
         Matrix4f m = g.pose().last().pose();
         RenderSystem.enableBlend();
@@ -61,7 +61,7 @@ public final class UltHud {
         disk(b, m, cx, cy, R, 0x140C1C, 0.78F);
         ring(b, m, cx, cy, R - 3.5F, R, 0F, 1F, DIM, 0.9F);
         // ゲージ（上から時計回り）
-        if (gauge > 0) ring(b, m, cx, cy, R - 3.5F, R, 0F, gauge, full ? VIOLET : PURPLE, 1F);
+        if (gauge > 0) ring(b, m, cx, cy, R - 3.5F, R, 0F, gauge, ClientKatanaState.jinrai ? 0x6CFF9A : full ? VIOLET : PURPLE, 1F);
         BufferUploader.drawWithShader(b.end());
 
         // 光（加算）
@@ -89,6 +89,24 @@ public final class UltHud {
             diamond(b, m, a[0], a[1], s, lit ? STAR : DIM, lit ? 1F : 0.8F);
             if (lit) disk(b, m, a[0], a[1], 3.2F + pop * 4F, STAR, 0.22F + pop * 0.4F);
         }
+        // シフト中: 技の入った星に輪、選んでいる星は強く光る輪
+        java.util.List<luckytail.katanacraft.soul.KatanaTechnique> slots = ClientKatanaState.ultSlots();
+        boolean choosing = p.isShiftKeyDown() && !slots.isEmpty() && !ClientKatanaState.jinrai;
+        luckytail.katanacraft.soul.KatanaTechnique sel = ClientKatanaState.selectedTech();
+        if (choosing) {
+            float pick = Math.max(0F, 1F - (ClientKatanaState.clientTicks - ClientKatanaState.selectTime + partialTick) / 6F);
+            for (int i = 0; i < slots.size() && i < 8; i++) {
+                float[] a = point(cx, cy, r8, rot, i);
+                if (i == ClientKatanaState.selectedSlot) {
+                    int col = ClientKatanaState.techReady(sel) ? STAR : VIOLET;
+                    float rr = 3.4F + 0.4F * Mth.sin(t * 0.5F) + pick * 2.5F;
+                    ring(b, m, a[0], a[1], rr, rr + 1.1F, 0F, 1F, col, 0.95F);
+                    disk(b, m, a[0], a[1], rr, col, 0.18F + pick * 0.3F);
+                } else {
+                    ring(b, m, a[0], a[1], 2.6F, 3.2F, 0F, 1F, VIOLET, 0.4F);
+                }
+            }
+        }
         // 満タン: 円の縁がうっすら光る（オーラ本体はモヤ。下の drawMist）
         if (full) {
             ring(b, m, cx, cy, R - 0.5F, R + 1.5F, 0F, 1F, PURPLE, 0.25F + 0.1F * Mth.sin(t * 0.3F));
@@ -102,10 +120,48 @@ public final class UltHud {
         BufferUploader.drawWithShader(b.end());
         RenderSystem.defaultBlendFunc();
 
+        // 魔法陣の真ん中: 選んでいる技のアイコン（半透明 → シフトで溜めるほど、はっきり）
+        luckytail.katanacraft.soul.KatanaTechnique icon = ClientKatanaState.selectedTech();
+        if (icon != null && !ClientKatanaState.jinrai) {
+            boolean ok = ClientKatanaState.techReady(icon);
+            float alpha = ok ? 0.35F + 0.65F * charge : 0.22F;
+            float scale = 1F;
+            if (charge >= 1F) {
+                alpha = 1F;
+                scale = 1.08F + 0.05F * Mth.sin(t * 0.6F);
+            }
+            float pick = Math.max(0F, 1F - (ClientKatanaState.clientTicks - ClientKatanaState.selectTime + partialTick) / 6F);
+            scale += pick * 0.25F;
+            float size = 20F * scale;
+            float tint = ok ? 1F : 0.7F;
+            RenderSystem.enableBlend();
+            RenderSystem.setShaderColor(tint, tint, ok ? 1F : 0.85F, alpha);
+            g.pose().pushPose();
+            g.pose().translate(cx - size / 2F, cy - size / 2F, 0);
+            g.pose().scale(size / 32F, size / 32F, 1F);
+            g.blit(ResourceLocation.fromNamespaceAndPath(luckytail.katanacraft.Katanacraft.MODID, "textures/gui/technique/" + icon.id + ".png"),
+                    0, 0, 0F, 0F, 32, 32, 32, 32);
+            g.pose().popPose();
+            RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        }
+
+        // 選んでいる技の名前（魔法陣の上）
+        if (choosing && sel != null) {
+            boolean ok = ClientKatanaState.techReady(sel);
+            Component name = Component.translatable("technique.katanacraft." + sel.id);
+            g.pose().pushPose();
+            g.pose().translate(cx, cy - R - 17, 0);
+            g.pose().scale(0.6F, 0.6F, 1F);
+            g.drawString(mc.font, name, -mc.font.width(name) / 2, 0, ok ? 0xFFFFE680 : 0xFFB9A6CC, true);
+            g.pose().popPose();
+        }
+
         // 案内
         Component hint = null;
-        if (charge >= 1F) hint = Component.translatable("gui.katanacraft.ult.release");
+        if (ClientKatanaState.jinrai) hint = Component.translatable("gui.katanacraft.ult.jinrai_cancel");
+        else if (charge >= 1F) hint = Component.translatable("gui.katanacraft.ult.release");
         else if (ready) hint = Component.translatable("gui.katanacraft.ult.charge");
+        else if (choosing && slots.size() > 1) hint = Component.translatable("gui.katanacraft.ult.select");
         if (hint != null) {
             g.pose().pushPose();
             g.pose().translate(cx, cy - R - 8, 0);

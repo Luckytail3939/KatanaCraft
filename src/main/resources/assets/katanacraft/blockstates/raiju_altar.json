@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "spent=false": {
+      "model": "katanacraft:block/raiju_altar"
+    },
+    "spent=true": {
+      "model": "katanacraft:block/raiju_altar_spent"
+    }
+  }
+}

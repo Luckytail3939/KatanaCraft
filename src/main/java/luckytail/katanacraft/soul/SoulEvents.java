@@ -135,6 +135,7 @@ public final class SoulEvents {
                     int need = KatanaSoul.THRESHOLDS[KatanaSoul.MAX_LEVEL] - KatanaSoul.points(stack);
                     if (need > 0) grant(sp, stack, need);
                     if (!KatanaSoul.isActive(stack, KatanaTechnique.TOKITACHI)) KatanaSoul.toggle(stack, KatanaTechnique.TOKITACHI);
+                    if (!KatanaSoul.isActive(stack, KatanaTechnique.JINRAI)) KatanaSoul.toggle(stack, KatanaTechnique.JINRAI);
                     KatanaSoul.setStars(stack, KatanaSoul.MAX_STARS);
                     CombatManager.get(sp).ultGauge = CombatManager.ULT_GAUGE_MAX;
                     CombatManager.get(sp).dirty = true;

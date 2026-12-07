@@ -15,6 +15,10 @@ public final class ClientPacketHandler {
         ClientKatanaState.apply(packet);
     }
 
+    public static void handleJinrai(luckytail.katanacraft.network.S2CJinraiPacket packet) {
+        luckytail.katanacraft.client.jinrai.JinraiClient.handle(packet);
+    }
+
     public static void handleAction(S2CActionPacket packet) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

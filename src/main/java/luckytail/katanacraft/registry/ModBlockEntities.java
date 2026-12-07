@@ -33,4 +33,8 @@ public class ModBlockEntities {
     @SuppressWarnings("DataFlowIssue")
     public static final RegistryObject<BlockEntityType<luckytail.katanacraft.soul.WazaDaiBlockEntity>> WAZA_DAI = BLOCK_ENTITIES.register("waza_dai",
             () -> BlockEntityType.Builder.of(luckytail.katanacraft.soul.WazaDaiBlockEntity::new, ModBlocks.WAZA_DAI.get()).build(null));
+
+    @SuppressWarnings("DataFlowIssue")
+    public static final RegistryObject<BlockEntityType<luckytail.katanacraft.entity.raiju.RaijuAltarBlockEntity>> RAIJU_ALTAR = BLOCK_ENTITIES.register("raiju_altar",
+            () -> BlockEntityType.Builder.of(luckytail.katanacraft.entity.raiju.RaijuAltarBlockEntity::new, ModBlocks.RAIJU_ALTAR.get()).build(null));
 }

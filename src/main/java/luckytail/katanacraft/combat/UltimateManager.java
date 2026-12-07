@@ -79,6 +79,12 @@ public final class UltimateManager {
     public static final int TITLE_CUT = SHEATHE + TITLE_DELAY + TITLE_LENGTH + TITLE_BREATH;
     public static final int RESUME = SHEATHE + TITLE_HOLD;
     public static final int END = RESUME + 12;
+    /** 技名を出さない時: 鍔が鳴ってから時が動き出すまで（一呼吸） */
+    public static final int NO_TITLE_HOLD = 26;
+
+    /** 時が動き出す tick（技名あり / なし） */
+    public static int resumeTick(boolean title) { return SHEATHE + (title ? TITLE_HOLD : NO_TITLE_HOLD); }
+    public static int endTick(boolean title) { return resumeTick(title) + 12; }
 
     /** 領域の半径（ブロック） */
     public static final float RADIUS = 200F;
@@ -108,6 +114,8 @@ public final class UltimateManager {
         Vec3 targetPos;
         final Vec3 waveFrom;
         int tick;
+        /** 技名を出すか（設定。使った時点の値で決める） */
+        final boolean title = luckytail.katanacraft.Config.ULT_SHOW_TITLE.get();
         float baseDamage;
         boolean resumed;
         final Map<UUID, Frozen> frozen = new LinkedHashMap<>();
@@ -146,7 +154,7 @@ public final class UltimateManager {
     }
 
     public static boolean isBusy(Entity e) {
-        return isFrozen(e) || isCasting(e);
+        return isFrozen(e) || isCasting(e) || GokuManager.isActive(e) || RaieiManager.isActive(e);
     }
 
     // ------------------------------------------------------------------ 発動
@@ -155,7 +163,8 @@ public final class UltimateManager {
         ItemStack stack = p.getMainHandItem();
         CombatState s = CombatManager.get(p);
         return p.isAlive() && !p.isSpectator() && !isBusy(p)
-                && stack.getItem() instanceof ShidenItem && CombatManager.ultEquipped(p)
+                && stack.getItem() instanceof ShidenItem && KatanaSoul.isActive(stack, luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI)
+                && !JinraiManager.isActive(p) && !ChikuraiManager.isActive(p) && !RaikyoManager.isActive(p)
                 && KatanaSoul.stars(stack) >= KatanaSoul.MAX_STARS
                 && s.ultGauge >= CombatManager.ULT_GAUGE_MAX
                 && s.action != KatanaAction.ART
@@ -200,7 +209,7 @@ public final class UltimateManager {
     }
 
     private static void broadcast(Domain d, int event) {
-        S2CUltimatePacket pkt = new S2CUltimatePacket(event, d.casterId, d.center, d.yaw, d.targetId, d.targetPos, RADIUS);
+        S2CUltimatePacket pkt = new S2CUltimatePacket(event, d.casterId, d.center, d.yaw, d.targetId, d.targetPos, RADIUS, d.title);
         for (ServerPlayer sp : d.level.players()) {
             if (sp.distanceToSqr(d.center) < (RADIUS + 64) * (RADIUS + 64)) ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> sp), pkt);
         }
@@ -222,7 +231,7 @@ public final class UltimateManager {
             if (!casterOk && !d.resumed) {
                 release(d, null, false); // 使用者がいなくなった: 何も起きずに時が動き出す
             }
-            if (!casterOk || d.tick >= END) {
+            if (!casterOk || d.tick >= endTick(d.title)) {
                 if (!d.resumed) release(d, caster, false);
                 broadcast(d, S2CUltimatePacket.END);
                 CASTERS.remove(d.caster);
@@ -252,7 +261,7 @@ public final class UltimateManager {
 
         if (t == HIT) {
             cut(d, caster);
-        } else if (t == RESUME) {
+        } else if (t == resumeTick(d.title)) {
             release(d, caster, true);
         }
     }

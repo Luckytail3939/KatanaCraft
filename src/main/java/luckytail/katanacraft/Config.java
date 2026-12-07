@@ -45,10 +45,18 @@ public class Config {
     public static final ForgeConfigSpec.IntValue RUNE_TIMEOUT_TICKS;
     public static final ForgeConfigSpec.IntValue ART_COOLDOWN_TICKS;
 
+    // ---- 奥義 ----
+    public static final ForgeConfigSpec.BooleanValue ULT_SHOW_TITLE;
+    public static final ForgeConfigSpec.BooleanValue JINRAI_CRACKED_HEARTS;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> GOKU_BLACKLIST;
+    public static final ForgeConfigSpec.BooleanValue JINRAI_SLOW_TIME;
+    public static final ForgeConfigSpec.IntValue JINRAI_MAX_HEARTS_LOST;
+    public static final ForgeConfigSpec.IntValue JINRAI_MAX_PENALTY_SECONDS;
+
     static {
         BUILDER.push("parry");
-        PARRY_WINDOW_TICKS = BUILDER.comment("ガードキーを押してから弾きが成立する猶予 (ticks)。4 = 0.2秒")
-                .defineInRange("parryWindowTicks", 4, 1, 40);
+        PARRY_WINDOW_TICKS = BUILDER.comment("ガードキーを押してから弾きが成立する猶予 (ticks)。8 = 0.4秒")
+                .defineInRange("parryWindowTicks", 8, 1, 40);
         PARRY_REPRESS_COOLDOWN_TICKS = BUILDER.comment("連打対策: 前回のガード入力からこのticks以内の再入力では弾き判定が発生しない")
                 .defineInRange("parryRepressCooldownTicks", 6, 0, 40);
         PARRY_POSTURE_RECOVER = BUILDER.comment("弾き成功時に回復する体幹")
@@ -105,6 +113,30 @@ public class Config {
                 .defineInRange("runeTimeoutTicks", 40, 5, 400);
         ART_COOLDOWN_TICKS = BUILDER.comment("固有技のクールダウン (ticks)")
                 .defineInRange("artCooldownTicks", 100, 0, 12000);
+        BUILDER.pop();
+
+        BUILDER.push("ultimate");
+        ULT_SHOW_TITLE = BUILDER.comment("奥義の技名（理外・刻断ち）を画面に出すか。false にすると、納刀の後すぐに時が動き出す")
+                .define("showTitle", true);
+        BUILDER.pop();
+
+        BUILDER.push("gokujiraisou");
+        GOKU_BLACKLIST = BUILDER.comment("紫電・極磁雷葬で串刺しにして運べない（斬るだけの）敵。エンティティID の一覧。",
+                        "データパックのタグ katanacraft:gokujiraisou_uncarriable にも、同じように追加できる")
+                .defineListAllowEmpty("uncarriable", java.util.List.of("minecraft:ender_dragon", "minecraft:wither", "minecraft:warden",
+                        "minecraft:elder_guardian", "minecraft:ravager", "minecraft:ghast", "minecraft:iron_golem", "minecraft:giant",
+                        "katanacraft:raiju"), o -> o instanceof String);
+        BUILDER.pop();
+
+        BUILDER.push("jinrai");
+        JINRAI_CRACKED_HEARTS = BUILDER.comment("紫電・迅雷降臨の反動で減った最大体力を、左からひび割れた灰色のハートで表示するか（false ならバニラどおりハートが減るだけ）")
+                .define("crackedHearts", true);
+        JINRAI_SLOW_TIME = BUILDER.comment("一人で遊んでいる時、刀の段階 Lv.3 以上で周りの時間を遅くするか（30% / 50% / 80%）")
+                .define("slowTime", true);
+        JINRAI_MAX_HEARTS_LOST = BUILDER.comment("最大まで（20秒）使った時に減る最大体力（ハートの数）。使った時間に比例する")
+                .defineInRange("maxHeartsLost", 5, 0, 9);
+        JINRAI_MAX_PENALTY_SECONDS = BUILDER.comment("最大まで（20秒）使った時に、最大体力が減っている時間（秒）。使った時間に比例する")
+                .defineInRange("maxPenaltySeconds", 90, 1, 3600);
         BUILDER.pop();
     }
 

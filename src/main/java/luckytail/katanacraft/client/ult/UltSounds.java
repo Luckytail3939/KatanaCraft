@@ -82,11 +82,11 @@ public final class UltSounds {
             play(d, SoundEvents.ENDER_DRAGON_FLAP, 1.5F, 0.5F, tg);
         }
         // スローモーションの終わり: 最後に向かって盛り上がる音（約1.9秒）なので、時が動き出す38tick前から鳴らす
-        if (t >= UltimateManager.RESUME - 38 && d.resumeAt < 0 && d.once("s_slowmo")) {
+        if (t >= d.resumeTick() - 38 && d.resumeAt < 0 && d.once("s_slowmo")) {
             play(d, ModSounds.TIME_RESUME_SLOWMO.get(), 4F, 1F, c);
         }
         // 文字が斬られる音: 一番鋭いところ（鳴り始めから約0.45秒＝9tick）が斬る瞬間に来るよう、少し前から鳴らす
-        if (t >= UltimateManager.TITLE_CUT - 9 && d.resumeAt < 0 && d.once("s_cut")) {
+        if (d.title && t >= UltimateManager.TITLE_CUT - 9 && d.resumeAt < 0 && d.once("s_cut")) {
             play(d, ModSounds.TITLE_CUT.get(), 1F, 1F, c);
         }
         if (t >= UltimateManager.SHEATHE && d.once("s_sheathe")) {

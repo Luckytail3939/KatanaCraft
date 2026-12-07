@@ -76,6 +76,8 @@ public final class ClientModEvents {
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "runes", KatanaHud.RUNES);
         // ホットバーの右に奥義のゲージ（奥義を装備した紫電を持っている時）
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "ult_gauge", luckytail.katanacraft.client.ult.UltHud.GAUGE);
+        event.registerBelowAll("jinrai_tint", luckytail.katanacraft.client.jinrai.JinraiClient.TINT);
+        event.registerBelowAll("chikurai_edge", luckytail.katanacraft.client.chikurai.ChikuraiClient.EDGE);
     }
 
     /** 地上の空の描き方（止まった時の中では雨や雪も止まる。それ以外はバニラのまま） */
@@ -104,11 +106,21 @@ public final class ClientModEvents {
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "ult_marble"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
                 s -> luckytail.katanacraft.client.ult.UltMarble.SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "jinrai_view"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.jinrai.JinraiClient.VIEW_SHADER = s);
         luckytail.katanacraft.client.ult.VfxBridge.clearCache();
     }
 
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SLASH_WAVE.get(), SlashWaveRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAIJU.get(), luckytail.katanacraft.client.raiju.RaijuRenderer::new);
+        event.registerEntityRenderer(ModEntities.STINGRAY.get(), luckytail.katanacraft.client.stingray.StingrayRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAIJU_BOLT.get(), luckytail.katanacraft.client.raiju.RaijuBoltRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAIJU_SHARD.get(), luckytail.katanacraft.client.raiju.RaijuShardRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAIJU_PHANTOM.get(), luckytail.katanacraft.client.raiju.RaijuPhantomRenderer::new);
+        event.registerEntityRenderer(ModEntities.RAIJU_ARMOR_PIECE.get(), luckytail.katanacraft.client.raiju.RaijuArmorPieceRenderer::new);
     }
 }

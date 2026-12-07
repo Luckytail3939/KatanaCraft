@@ -72,6 +72,12 @@ public class ModBlocks {
             () -> new luckytail.katanacraft.soul.WazaDaiBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE)
                     .strength(2.5F).sound(SoundType.WOOD).noOcclusion().lightLevel(s -> 4)));
 
+    // ---- 雷獣の祭壇（構造物に置く。近づくと雷獣を呼ぶ。壊せない） ----
+    public static final RegistryObject<Block> RAIJU_ALTAR = register("raiju_altar",
+            () -> new luckytail.katanacraft.entity.raiju.RaijuAltarBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE)
+                    .strength(-1.0F, 3600000.0F).noLootTable().sound(SoundType.DEEPSLATE)
+                    .lightLevel(s -> s.getValue(luckytail.katanacraft.entity.raiju.RaijuAltarBlock.SPENT) ? 0 : 9)));
+
     // ---- 磁石の芯（アイテムは ModItems.MAGNET_CORE） ----
     public static final RegistryObject<Block> MAGNET_CORE = BLOCKS.register("magnet_core",
             () -> new MagnetCoreBlock(BlockBehaviour.Properties.of().mapColor(MapColor.METAL)

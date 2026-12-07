@@ -107,7 +107,7 @@ public final class UltTitle {
 
     private static UltClient.ClientDomain active(float partial) {
         for (UltClient.ClientDomain d : UltClient.DOMAINS) {
-            if (UltSounds.inside(d) && d.time(partial) >= UltimateManager.SHEATHE) return d;
+            if (d.title && UltSounds.inside(d) && d.time(partial) >= UltimateManager.SHEATHE) return d;
         }
         return null;
     }

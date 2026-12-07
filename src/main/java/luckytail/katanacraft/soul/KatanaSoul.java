@@ -28,7 +28,7 @@ public final class KatanaSoul {
 
     public static final String TAG = "Soul";
     /** 装備できる技の数 */
-    public static final int SLOTS = 2;
+    public static final int SLOTS = 8; // 八芒星の星1つに1つ
     /** 八芒星の頂点の数 */
     public static final int MAX_STARS = 8;
     /** 段階ごとに必要な魂の量（index = 段階）。Lv5 が最後 */
@@ -127,6 +127,55 @@ public final class KatanaSoul {
         return true;
     }
 
+    // ------------------------------------------------------------------ 奥義のボタン
+
+    /** 奥義を放つボタン（KatanaTechnique.BIND_USE / BIND_ATTACK） */
+    public static int bind(ItemStack stack, KatanaTechnique t) {
+        CompoundTag b = get(stack).getCompound("Binds");
+        return b.contains(t.id) ? Mth.clamp(b.getInt(t.id), 0, 1) : t.defaultBind;
+    }
+
+    /** ボタンを決める。同じボタンを使っていた他の奥義は、もう片方のボタンに入れ替える */
+    public static void setBind(ItemStack stack, KatanaTechnique t, int button) {
+        if (!t.isUltimate()) return;
+        CompoundTag soul = getOrCreate(stack);
+        CompoundTag b = soul.getCompound("Binds");
+        for (KatanaTechnique o : equipped(stack)) {
+            if (o != t && o.isUltimate() && bind(stack, o) == button) b.putInt(o.id, 1 - button);
+        }
+        b.putInt(t.id, button);
+        soul.put("Binds", b);
+    }
+
+    /** 装備した直後: 他の装備中の技と同じボタンなら、反対のボタンにする */
+    public static void fixBind(ItemStack stack, KatanaTechnique t) {
+        if (!t.isUltimate()) return;
+        for (KatanaTechnique o : equipped(stack)) {
+            if (o != t && o.isUltimate() && bind(stack, o) == bind(stack, t)) {
+                CompoundTag soul = getOrCreate(stack);
+                CompoundTag b = soul.getCompound("Binds");
+                b.putInt(t.id, 1 - bind(stack, o));
+                soul.put("Binds", b);
+                return;
+            }
+        }
+    }
+
+    /** そのボタンで放つ、装備している奥義（無ければ null） */
+    @javax.annotation.Nullable
+    public static KatanaTechnique ultFor(ItemStack stack, int button) {
+        for (KatanaTechnique t : equipped(stack)) {
+            if (t.isUltimate() && learned(stack, t) && bind(stack, t) == button) return t;
+        }
+        return null;
+    }
+
+    /** 奥義を1つでも装備しているか（ゲージ・八芒星が貯まる） */
+    public static boolean hasUlt(ItemStack stack) {
+        for (KatanaTechnique t : equipped(stack)) if (t.isUltimate() && learned(stack, t)) return true;
+        return false;
+    }
+
     // ------------------------------------------------------------------ 奥義の八芒星
 
     public static int stars(ItemStack stack) {
@@ -150,6 +199,7 @@ public final class KatanaSoul {
         CompoundTag s = new CompoundTag();
         s.putInt("Points", Math.round(points(old) * ratio));
         if (old.contains("Equipped")) s.put("Equipped", old.get("Equipped").copy());
+        if (old.contains("Binds")) s.put("Binds", old.get("Binds").copy());
         s.putInt("Inherit", Math.round(ratio * 100F));
         s.putInt("Reforged", old.getInt("Reforged") + 1);
         return s;

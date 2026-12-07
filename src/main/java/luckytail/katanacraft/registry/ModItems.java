@@ -92,7 +92,7 @@ public class ModItems {
     /** 鞘: 鉄インゴット・白樺の原木・漆入りバケツを縦に積んで作る */
     public static final RegistryObject<Item> SAYA = ITEMS.register("saya",
             () -> new TooltipItem(new Item.Properties().stacksTo(16), "tooltip.katanacraft.saya"));
-    /** 鮫皮（エイの皮）。今はクリエイティブのみ。のちにエイのモブから取れるようにする */
+    /** 鮫皮（エイの皮）。エイが落とす */
     public static final RegistryObject<Item> SAMEGAWA = ITEMS.register("samegawa",
             () -> new TooltipItem(new Item.Properties(), "tooltip.katanacraft.samegawa"));
 
@@ -103,6 +103,17 @@ public class ModItems {
             () -> new TooltipItem(new Item.Properties(), "tooltip.katanacraft.sandpaper"));
 
     /** 雷獣のコア（今はクリエイティブのみ。のちに雷獣モブから落とす予定） */
+    /** 磁鉄鉱の欠片（雷獣の鎧のかけら） */
+    public static final RegistryObject<Item> MAGNETITE_SHARD = ITEMS.register("magnetite_shard",
+            () -> new TooltipItem(new Item.Properties(), "tooltip.katanacraft.magnetite_shard"));
+
+    /** 雷獣のスポーンエッグ */
+    public static final RegistryObject<Item> STINGRAY_SPAWN_EGG = ITEMS.register("stingray_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.STINGRAY, 0x7A6852, 0xE8E2D6, new Item.Properties()));
+
+    public static final RegistryObject<Item> RAIJU_SPAWN_EGG = ITEMS.register("raiju_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.RAIJU, 0x24143A, 0xB070FF, new Item.Properties()));
+
     public static final RegistryObject<Item> RAIJU_CORE = ITEMS.register("raiju_core",
             () -> new TooltipItem(new Item.Properties().rarity(Rarity.EPIC), "tooltip.katanacraft.raiju_core") {
                 @Override

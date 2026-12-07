@@ -53,6 +53,8 @@ public final class UltClient {
         public final int targetId;
         public Vec3 targetPos;
         public final float radius;
+        /** 技名を出すか（サーバーの設定） */
+        public final boolean title;
         public final long start;
         public long resumeAt = -1;
         public boolean local;
@@ -74,8 +76,13 @@ public final class UltClient {
             }
             this.targetPos = tp;
             this.radius = p.radius;
+            this.title = p.title;
             this.start = now;
         }
+
+        /** 時が動き出す tick / おしまいの tick / 文字が斬られる tick（技名なしなら来ない） */
+        public int resumeTick() { return luckytail.katanacraft.combat.UltimateManager.resumeTick(title); }
+        public int endTick() { return luckytail.katanacraft.combat.UltimateManager.endTick(title); }
 
         /** 始まってからの時間（ticks、小数あり） */
         public float time(float partial) {
@@ -130,7 +137,8 @@ public final class UltClient {
 
     /** 自分が奥義を放っている、または時の中で止まっている（操作できない） */
     public static boolean inputLocked() {
-        return frozenLocal || localCast() != null;
+        return frozenLocal || localCast() != null || luckytail.katanacraft.client.goku.GokuClient.localActive()
+                || luckytail.katanacraft.client.raiei.RaieiClient.localActive();
     }
 
     // ------------------------------------------------------------------ 通信
@@ -183,13 +191,47 @@ public final class UltClient {
                 && ClientKatanaState.ultReady() && !inputLocked();
     }
 
-    /** 右クリック（ClientForgeEvents から）。溜め終えていれば発動して true */
+    /** 右クリック（ClientForgeEvents から）。溜め終えていれば、八芒星で選んだ技を発動して true */
     public static boolean tryRelease() {
         Minecraft mc = Minecraft.getInstance();
-        if (!charged() || !canCharge(mc) || sent) return false;
-        ModNetwork.CHANNEL.sendToServer(new C2SUltimatePacket(lockedId));
+        luckytail.katanacraft.soul.KatanaTechnique tech = ClientKatanaState.selectedTech();
+        if (!charged() || !canCharge(mc) || sent || !ClientKatanaState.techReady(tech)) return false;
+        boolean toki = tech == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI;
+        int[] locks = new int[0];
+        if (tech == luckytail.katanacraft.soul.KatanaTechnique.RAIEI) {
+            // 雷影乱舞: 刻断ちと同じく、溜めている間にロックオンした敵へ
+            if (lockedId < 0) {
+                if (mc.player != null) mc.player.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable("message.katanacraft.raiei.no_lock"), true);
+                return true;
+            }
+            locks = new int[] {lockedId};
+        } else if (tech == luckytail.katanacraft.soul.KatanaTechnique.GOKUJIRAISOU) {
+            // 極磁雷葬: シフトで狙った敵がいなければ放たない
+            locks = luckytail.katanacraft.client.goku.GokuClient.lockIds();
+            if (locks.length == 0) {
+                if (mc.player != null) mc.player.displayClientMessage(
+                        net.minecraft.network.chat.Component.translatable(tech == luckytail.katanacraft.soul.KatanaTechnique.RAIEI
+                                ? "message.katanacraft.raiei.no_lock" : "message.katanacraft.gokujiraisou.no_lock"), true);
+                return true;
+            }
+            luckytail.katanacraft.client.goku.GokuClient.clearLocks();
+        }
+        ModNetwork.CHANNEL.sendToServer(new C2SUltimatePacket(toki ? lockedId : -1, tech.ordinal(), locks));
         sent = true;
+        if (!toki) {
+            charge = 0F;
+            lockedId = -1;
+        }
         return true;
+    }
+
+    /** 刻断ちを放てる（ロックオンする） */
+    private static boolean tokitachiReady() {
+        // 刻断ち・雷影乱舞: シフトで溜めている間、視線の先の敵を自動でロックオンする
+        var sel = ClientKatanaState.selectedTech();
+        return (sel == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || sel == luckytail.katanacraft.soul.KatanaTechnique.RAIEI)
+                && ClientKatanaState.techReady(sel);
     }
 
     /** 視線の先（25度以内）で、見えている一番近い向きの敵 */
@@ -272,9 +314,10 @@ public final class UltClient {
                     p.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1F, 0.6F);
                     VfxBridge.play("ult_charge", p.position(), p.getYRot(), 1F);
                 }
-                // 狙った敵は、視界から大きく外れるまで離さない（ちらつかないように）
+                // 狙った敵は、視界から大きく外れるまで離さない（ちらつかないように）。ロックオンは刻断ちだけ
                 Entity cur = lockedEntity();
-                LivingEntity t = cur instanceof LivingEntity le && stillLockable(p, le) ? le : findTarget(p);
+                LivingEntity t = !tokitachiReady() ? null
+                        : cur instanceof LivingEntity le && stillLockable(p, le) ? le : findTarget(p);
                 int id = t != null ? t.getId() : -1;
                 if (id != lockedId) {
                     lockedId = id;
@@ -366,6 +409,22 @@ public final class UltClient {
 
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
-        if (localCast() != null) event.setCanceled(true); // 奥義の間は持ち替えない
+        if (localCast() != null) {
+            event.setCanceled(true); // 奥義の間は持ち替えない
+            return;
+        }
+        // シフト + ホイール: 八芒星の次の星（技）を選ぶ
+        Minecraft mc = Minecraft.getInstance();
+        LocalPlayer p = mc.player;
+        if (p == null || mc.screen != null || !p.isShiftKeyDown() || p.isSpectator() || sent) return;
+        java.util.List<luckytail.katanacraft.soul.KatanaTechnique> slots = ClientKatanaState.ultSlots();
+        if (slots.isEmpty()) return;
+        event.setCanceled(true);
+        if (slots.size() < 2 || event.getScrollDelta() == 0) return;
+        int dir = event.getScrollDelta() > 0 ? -1 : 1;
+        ClientKatanaState.selectedSlot = Math.floorMod(ClientKatanaState.selectedSlot + dir, slots.size());
+        ClientKatanaState.selectTime = ClientKatanaState.clientTicks;
+        lockedId = -1;
+        p.playSound(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT, 0.5F, 1.6F + ClientKatanaState.selectedSlot * 0.05F);
     }
 }

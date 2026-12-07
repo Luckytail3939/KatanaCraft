@@ -127,6 +127,25 @@ public final class KatanaAnimationHooks {
                 playerAnim);
     }
 
+    /** 名前でアニメーションを再生する（技など、KatanaAction 以外の動き）。見つからなければ何もしない */
+    public static void playNamed(Player player, String name, int fadeTicks) {
+        if (!(player instanceof AbstractClientPlayer clientPlayer)) return;
+        KeyframeAnimation anim = find(name, true);
+        ModifierLayer<IAnimation> layer = layerOf(clientPlayer);
+        if (anim == null || layer == null) return;
+        KeyframeAnimationPlayer playerAnim = new KeyframeAnimationPlayer(anim)
+                .setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL)
+                .setFirstPersonConfiguration(FIRST_PERSON_PARTS);
+        layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fadeTicks, Ease.INOUTSINE), playerAnim);
+    }
+
+    /** 今のアニメーションを止める（なめらかに元の姿勢へ） */
+    public static void stop(Player player, int fadeTicks) {
+        if (!(player instanceof AbstractClientPlayer clientPlayer)) return;
+        ModifierLayer<IAnimation> layer = layerOf(clientPlayer);
+        if (layer != null) layer.replaceAnimationWithFade(AbstractFadeModifier.standardFadeIn(fadeTicks, Ease.INOUTSINE), null);
+    }
+
     /** 自分自身を一人称視点で見ているか */
     private static boolean isLocalFirstPerson(Player player) {
         Minecraft mc = Minecraft.getInstance();

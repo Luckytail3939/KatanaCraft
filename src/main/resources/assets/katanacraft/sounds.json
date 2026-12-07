@@ -43,5 +43,23 @@
         "stream": false
       }
     ]
+  },
+  "jinrai.start": {
+    "subtitle": "subtitles.katanacraft.jinrai.start",
+    "sounds": [
+      {
+        "name": "katanacraft:jinrai/start",
+        "stream": false
+      }
+    ]
+  },
+  "jinrai.end": {
+    "subtitle": "subtitles.katanacraft.jinrai.end",
+    "sounds": [
+      {
+        "name": "katanacraft:jinrai/end",
+        "stream": false
+      }
+    ]
   }
 }

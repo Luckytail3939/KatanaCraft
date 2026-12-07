@@ -25,6 +25,7 @@ import net.minecraft.world.item.ItemStack;
 public class WazaMenu extends AbstractContainerMenu implements ActionMenu {
 
     public static final int A_TOGGLE = 20; // a = KatanaTechnique の番号
+    public static final int A_BIND = 21;   // a = KatanaTechnique の番号（奥義を放つボタンを入れ替える）
 
     public static final int KATANA_X = 22, KATANA_Y = 44;
     public static final int INV_X = 47, INV_Y = 142;
@@ -60,12 +61,21 @@ public class WazaMenu extends AbstractContainerMenu implements ActionMenu {
 
     @Override
     public void handleAction(ServerPlayer player, int action, int a, int b, int c) {
-        if (action != A_TOGGLE) return;
+        if (action != A_TOGGLE && action != A_BIND) return;
         ItemStack k = katana.getItem(0);
         KatanaTechnique[] all = KatanaTechnique.values();
         if (!(k.getItem() instanceof KatanaItem) || a < 0 || a >= all.length) return;
+        if (action == A_BIND) {
+            KatanaTechnique t = all[a];
+            if (!t.isUltimate() || !KatanaSoul.learned(k, t)) return;
+            KatanaSoul.setBind(k, t, 1 - KatanaSoul.bind(k, t));
+            katana.setChanged();
+            player.level().playSound(null, player.blockPosition(), SoundEvents.UI_BUTTON_CLICK.value(), SoundSource.BLOCKS, 0.5F, 1.2F);
+            return;
+        }
         boolean wasOn = KatanaSoul.equipped(k).contains(all[a]);
         if (KatanaSoul.toggle(k, all[a])) {
+            if (!wasOn) KatanaSoul.fixBind(k, all[a]);
             katana.setChanged();
             player.level().playSound(null, player.blockPosition(),
                     wasOn ? SoundEvents.ARMOR_EQUIP_IRON : SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.BLOCKS, 0.8F, wasOn ? 1.4F : 1.0F);

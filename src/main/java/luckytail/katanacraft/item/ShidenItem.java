@@ -84,7 +84,7 @@ public class ShidenItem extends KatanaItem {
                 if (empowered) {
                     // 奥義を装備していれば、強化光波を放つたびに八芒星が1つ灯る
                     ItemStack stack = p.getMainHandItem();
-                    if (KatanaSoul.isActive(stack, KatanaTechnique.TOKITACHI) && KatanaSoul.stars(stack) < KatanaSoul.MAX_STARS) {
+                    if (KatanaSoul.hasUlt(stack) && KatanaSoul.stars(stack) < KatanaSoul.MAX_STARS) {
                         KatanaSoul.setStars(stack, KatanaSoul.stars(stack) + 1);
                         CombatManager.get(p).dirty = true;
                         AttackHelper.sound(p, SoundEvents.BELL_RESONATE, 0.8F, 1.6F + KatanaSoul.stars(stack) * 0.05F);

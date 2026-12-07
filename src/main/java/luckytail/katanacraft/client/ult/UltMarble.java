@@ -195,11 +195,38 @@ public final class UltMarble {
         }
     }
 
-    /** 範囲内の生き物を、湖面の上に立つ位置で描く（本当の位置は変えない） */
+    /** 結界に引き込むのは、技を放った者とロックオンした敵だけ */
+    public static boolean pulledIn(Entity e) {
+        return dom != null && (e.getId() == dom.casterId || e.getId() == dom.targetId);
+    }
+
+    /**
+     * 結界の中: 技を放った者とロックオンした敵だけを、湖面の上に立つ位置で描く（本当の位置は変えない）。
+     * ほかの生き物は結界の外にいるので描かない（見ている自分は除く）。
+     */
     @SubscribeEvent
     public static void onRenderLiving(RenderLivingEvent.Pre<?, ?> event) {
         if (!active()) return;
-        double off = offset(event.getEntity(), event.getPartialTick());
+        Entity e = event.getEntity();
+        if (!pulledIn(e)) {
+            if (e != Minecraft.getInstance().player && covers(e.getX(), e.getZ())) event.setCanceled(true);
+            return;
+        }
+        double off = offset(e, event.getPartialTick());
+        if (Math.abs(off) > 1.0e-3) event.getPoseStack().translate(0, off, 0);
+    }
+
+    /** GeckoLib で描くもの（雷獣など）も同じように: ロックオンした敵なら湖面へ、ほかは描かない */
+    @SubscribeEvent
+    public static void onRenderGeo(software.bernie.geckolib.event.GeoRenderEvent.Entity.Pre event) {
+        if (!active()) return;
+        Entity e = event.getEntity();
+        if (e == null) return;
+        if (!pulledIn(e)) {
+            if (covers(e.getX(), e.getZ())) event.setCanceled(true);
+            return;
+        }
+        double off = offset(e, event.getPartialTick());
         if (Math.abs(off) > 1.0e-3) event.getPoseStack().translate(0, off, 0);
     }
 

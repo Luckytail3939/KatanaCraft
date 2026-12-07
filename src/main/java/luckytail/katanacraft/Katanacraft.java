@@ -49,6 +49,7 @@ public class Katanacraft {
         ModCreativeTabs.TABS.register(modEventBus);
         luckytail.katanacraft.registry.ModParticles.PARTICLES.register(modEventBus);
         luckytail.katanacraft.registry.ModSounds.SOUNDS.register(modEventBus);
+        luckytail.katanacraft.worldgen.ModStructures.register(modEventBus);
 
         modEventBus.addListener(this::commonSetup);
 

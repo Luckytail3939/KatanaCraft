@@ -161,16 +161,16 @@ public final class UltCamera {
             Vec3 side = df.scale(-Math.cos(ang) * dist).add(dr.scale(Math.sin(ang) * dist + 6));
             return new Shot(tgt.add(side).add(up.scale(3)), tgt.add(up.scale(15)), 78F, 0F);
         }
-        if (t < UltimateManager.RESUME + 4) {
-            float u = smooth(seg(t, 140, UltimateManager.RESUME + 4));
+        if (t < d.resumeTick() + 4) {
+            float u = smooth(seg(t, 140, d.resumeTick() + 4));
             Vec3 a = o.add(f.scale(-2.9)).add(up.scale(2.0)).add(r.scale(-1.0));
             Vec3 b = o.add(f.scale(-2.3)).add(up.scale(1.85)).add(r.scale(-0.85));
             return new Shot(lerp(a, b, u), o.add(f.scale(7)).add(up.scale(1.3)), 64F, 0F);
         }
         // いつもの視点へ
         Minecraft mc = Minecraft.getInstance();
-        float u = smooth(seg(t, UltimateManager.RESUME + 4, UltimateManager.END));
-        Shot last = shot(d, UltimateManager.RESUME + 3.9F, partial);
+        float u = smooth(seg(t, d.resumeTick() + 4, d.endTick()));
+        Shot last = shot(d, d.resumeTick() + 3.9F, partial);
         Vec3 eye = mc.player.getEyePosition(partial);
         Vec3 look = eye.add(mc.player.getViewVector(partial).scale(8));
         return new Shot(lerp(last.pos(), eye, u), lerp(last.look(), look, u), Mth.lerp(u, last.fov(), (float) (double) mc.options.fov().get()), 0F);
@@ -208,7 +208,7 @@ public final class UltCamera {
 
         float t = active.time(partial);
         Shot s = shot(active, t, partial);
-        Vec3 pos = t < UltimateManager.RESUME + 4 ? unclip(active.center.add(0, 1.5, 0), s.pos()) : s.pos();
+        Vec3 pos = t < active.resumeTick() + 4 ? unclip(active.center.add(0, 1.5, 0), s.pos()) : s.pos();
         double feetY = pos.y - camEye; // 入れ物の位置は足元。目の高さ分下げる
         cam.setPos(pos.x, feetY, pos.z);
         cam.xo = cam.xOld = pos.x;
@@ -267,7 +267,7 @@ public final class UltCamera {
         if (active == null) return;
         float t = active.time(event.getPartialTick());
         float in = smooth(seg(t, 0, 10));
-        float out = 1F - smooth(seg(t, UltimateManager.END - 8, UltimateManager.END));
+        float out = 1F - smooth(seg(t, active.endTick() - 8, active.endTick()));
         int w = event.getWindow().getGuiScaledWidth(), h = event.getWindow().getGuiScaledHeight();
         int bar = Math.round(h * 0.11F * Math.min(in, out));
         if (bar <= 0) return;

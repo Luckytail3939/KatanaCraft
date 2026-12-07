@@ -156,6 +156,9 @@ dependencies {
     runtimeOnly fg.deobf("maven.modrinth:aaa-particles:1.20.1-1.4.10-forge")
     runtimeOnly fg.deobf("maven.modrinth:architectury-api:9.2.14+forge")
 
+    // GeckoLib 4.8.4（Forge 1.20.1）: 雷獣のモデルとアニメーション。Modrinth の版 ID で指定
+    implementation fg.deobf("maven.modrinth:geckolib:aC5KMoNg")
+
     // TerraBlender: 漆椿の森を世界に出す（Forge の maven にある）
     implementation fg.deobf("com.github.glitchfiend:TerraBlender-forge:1.20.1-3.0.1.10")
 

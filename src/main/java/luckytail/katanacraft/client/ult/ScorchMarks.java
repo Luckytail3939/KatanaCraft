@@ -39,6 +39,8 @@ public final class ScorchMarks {
     private static final ResourceLocation BAND_EMBER = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/fx/scorch_ember.png");
     private static final ResourceLocation ROUND = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/fx/scorch_round.png");
     private static final ResourceLocation ROUND_EMBER = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/fx/scorch_round_ember.png");
+    private static final ResourceLocation FOOT = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/fx/scorch_foot.png");
+    private static final ResourceLocation FOOT_EMBER = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/fx/scorch_foot_ember.png");
 
     /** 残っている時間 / 消え始め / 燃えさしが冷めるまで (ticks) */
     public static final int LIFE = 2400, FADE = 400, EMBER = 300;
@@ -57,12 +59,15 @@ public final class ScorchMarks {
         final Vec3 pos, along, across;
         final long born, tag;
         long emberFrom = -1;        // 燃えさしが光り始める時刻（-1 = まだ）
+        boolean foot;               // 足跡
 
         Mark(List<Pt> strip, Vec3 pos, Vec3 along, Vec3 across, long born, long tag) {
             this.strip = strip; this.pos = pos; this.along = along; this.across = across; this.born = born; this.tag = tag;
         }
 
         boolean round() { return strip == null; }
+
+        int kind() { return strip != null ? 0 : foot ? 2 : 1; }
     }
 
     private static final List<Mark> MARKS = new ArrayList<>();
@@ -76,6 +81,13 @@ public final class ScorchMarks {
     }
 
     /** 光波の通り道に焦げた帯を残す。tag = どの奥義の跡か */
+    /** 焦げ跡が重なってもちらつかないように、跡ごとに少しずつ高さをずらす */
+    private static int layer;
+
+    private static double nextLift() {
+        return 0.006 * (layer++ % 9);
+    }
+
     public static void addPath(Vec3 from, Vec3 to, long tag, long seed) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
@@ -87,6 +99,7 @@ public final class ScorchMarks {
         Random r = new Random(seed);
         double ph1 = r.nextDouble() * 10, ph2 = r.nextDouble() * 10;
         long now = ClientKatanaState.clientTicks;
+        double lift = nextLift();
 
         List<Pt> cur = new ArrayList<>();
         Vec3 last = null;
@@ -105,7 +118,7 @@ public final class ScorchMarks {
             }
             if (last != null && !cur.isEmpty()) v += g.distanceTo(cur.get(cur.size() - 1).pos()) / TILE;
             double half = 0.5 * (0.9 + 0.6 * Math.sin(Math.PI * f) + 0.15 * Math.sin(s * 1.7 + ph2));
-            cur.add(new Pt(g.add(0, 0.012, 0), side, half, v, 1F));
+            cur.add(new Pt(g.add(0, 0.012 + lift, 0), side, half, v, 1F));
             last = g;
         }
         flush(cur, now, tag);
@@ -140,7 +153,26 @@ public final class ScorchMarks {
         if (g == null) return;
         double ang = new Random(seed).nextDouble() * Math.PI * 2;
         Vec3 a = new Vec3(Math.cos(ang), 0, Math.sin(ang)), c = new Vec3(-a.z, 0, a.x);
-        MARKS.add(new Mark(null, g.add(0, 0.02, 0), a.scale(radius), c.scale(radius), ClientKatanaState.clientTicks, tag));
+        MARKS.add(new Mark(null, g.add(0, 0.015 + nextLift(), 0), a.scale(radius), c.scale(radius), ClientKatanaState.clientTicks, tag));
+        trim();
+    }
+
+    /**
+     * 焦げた足跡（速すぎる踏み込み）。forward = つま先の向き。すぐに燻り始める
+     */
+    public static void addFootprint(Vec3 at, Vec3 forward, double size, long tag) {
+        ClientLevel level = Minecraft.getInstance().level;
+        if (level == null) return;
+        Vec3 g = ground(level, at.add(0, 0.5, 0));
+        if (g == null) return;
+        Vec3 f = new Vec3(forward.x, 0, forward.z);
+        f = f.lengthSqr() < 1e-4 ? new Vec3(0, 0, 1) : f.normalize();
+        Vec3 side = new Vec3(-f.z, 0, f.x);
+        // テクスチャの上（v=0）がつま先
+        Mark m = new Mark(null, g.add(0, 0.07 + nextLift() * 0.5, 0), f.scale(size), side.scale(size * 0.5), ClientKatanaState.clientTicks, tag);
+        m.foot = true;
+        m.emberFrom = ClientKatanaState.clientTicks;
+        MARKS.add(m);
         trim();
     }
 
@@ -162,7 +194,7 @@ public final class ScorchMarks {
     }
 
     private static void trim() {
-        while (MARKS.size() > 64) MARKS.remove(0);
+        while (MARKS.size() > 160) MARKS.remove(0);
     }
 
     public static void clear() {
@@ -188,13 +220,14 @@ public final class ScorchMarks {
         ps.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f m = ps.last().pose();
         Matrix3f n = ps.last().normal();
-        for (int pass = 0; pass < 4; pass++) {
-            boolean round = pass >= 2, ember = pass % 2 == 1;
-            RenderType rt = ember ? RenderType.eyes(round ? ROUND_EMBER : BAND_EMBER)
-                    : RenderType.entityTranslucent(round ? ROUND : BAND);
+        for (int pass = 0; pass < 6; pass++) {
+            int kind = pass / 2;
+            boolean round = kind != 0, ember = pass % 2 == 1;
+            RenderType rt = ember ? RenderType.eyes(kind == 0 ? BAND_EMBER : kind == 1 ? ROUND_EMBER : FOOT_EMBER)
+                    : RenderType.entityTranslucent(kind == 0 ? BAND : kind == 1 ? ROUND : FOOT);
             VertexConsumer vc = null;
             for (Mark mk : MARKS) {
-                if (mk.round() != round) continue;
+                if (mk.kind() != kind) continue;
                 float age = now - mk.born + partial;
                 float a = Mth.clamp(age > LIFE - FADE ? 1F - (age - (LIFE - FADE)) / FADE : 1F, 0F, 1F);
                 if (ember) {

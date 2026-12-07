@@ -121,6 +121,12 @@ public final class KatanaHud {
             }
         }
 
+        // 迅雷降臨: 空中で瞬ける残りの回数（紋の上。弾き回数の目盛りがあればその上）
+        boolean pips = !empowered && ClientKatanaState.parryStacks > 0;
+        int rowTop = ey - PIP_SIZE - 1 - (pips ? PIP_SIZE + 1 : 0);
+        g.setColor(1F, 1F, 1F, 1F);
+        luckytail.katanacraft.client.jinrai.JinraiClient.drawBlinks(g, cx, rowTop + 2, t);
+
         g.setColor(1F, 1F, 1F, 1F);
         RenderSystem.disableBlend();
     };

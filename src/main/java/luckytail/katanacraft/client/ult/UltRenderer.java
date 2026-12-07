@@ -609,7 +609,7 @@ public final class UltRenderer {
                     double ang = r.nextDouble() * Math.PI * 2;
                     mist(d.center.add(Math.cos(ang) * rad, 0.5, Math.sin(ang) * rad), new Vec3(0, 0.02, 0), PURPLE, 2.2F + rad / 25F, 40);
                 }
-            } else if (t < UltimateManager.RESUME) {
+            } else if (t < d.resumeTick()) {
                 // 止まった時の中に漂う光（領域が広いので、見ている人の周り40mに）
                 Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
                 for (int i = 0; i < 5; i++) {

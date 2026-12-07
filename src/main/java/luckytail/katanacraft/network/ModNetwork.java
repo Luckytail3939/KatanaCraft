@@ -45,5 +45,20 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(S2CFreezePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(S2CFreezePacket::encode).decoder(S2CFreezePacket::new)
                 .consumerMainThread(S2CFreezePacket::handle).add();
+        CHANNEL.messageBuilder(S2CJinraiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CJinraiPacket::encode).decoder(S2CJinraiPacket::new)
+                .consumerMainThread(S2CJinraiPacket::handle).add();
+        CHANNEL.messageBuilder(S2CRaieiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CRaieiPacket::encode).decoder(S2CRaieiPacket::new)
+                .consumerMainThread(S2CRaieiPacket::handle).add();
+        CHANNEL.messageBuilder(S2CGokuPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CGokuPacket::encode).decoder(S2CGokuPacket::new)
+                .consumerMainThread(S2CGokuPacket::handle).add();
+        CHANNEL.messageBuilder(S2CChikuraiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CChikuraiPacket::encode).decoder(S2CChikuraiPacket::new)
+                .consumerMainThread(S2CChikuraiPacket::handle).add();
+        CHANNEL.messageBuilder(C2SJinraiDashPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
+                .encoder(C2SJinraiDashPacket::encode).decoder(C2SJinraiDashPacket::new)
+                .consumerMainThread(C2SJinraiDashPacket::handle).add();
     }
 }

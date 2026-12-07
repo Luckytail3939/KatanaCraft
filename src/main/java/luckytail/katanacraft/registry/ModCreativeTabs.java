@@ -32,6 +32,10 @@ public class ModCreativeTabs {
                 output.accept(ModItems.IRON_SAND.get());
                 output.accept(ModItems.TAMAHAGANE.get());
                 output.accept(ModItems.RAIJU_CORE.get());
+                output.accept(ModItems.MAGNETITE_SHARD.get());
+                output.accept(ModItems.RAIJU_SPAWN_EGG.get());
+                output.accept(ModItems.STINGRAY_SPAWN_EGG.get());
+                output.accept(ModBlocks.RAIJU_ALTAR.get());
                 output.accept(ModItems.SHIDEN_TAMAHAGANE.get());
                 output.accept(ModItems.KAWAGANE.get());
                 output.accept(ModItems.SHINGANE.get());

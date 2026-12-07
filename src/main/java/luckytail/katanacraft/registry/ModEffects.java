@@ -22,4 +22,8 @@ public class ModEffects {
     /** 無防備: 被ダメージ上昇（倍率はコンフィグ） */
     public static final RegistryObject<MobEffect> VULNERABLE = EFFECTS.register("vulnerable",
             () -> new KatanaEffect(MobEffectCategory.HARMFUL, 0x8E2DE2));
+
+    /** 雷の反動: 紫電・迅雷降臨の後、最大体力が減る（牛乳では消えない） */
+    public static final RegistryObject<MobEffect> JINRAI_BACKLASH = EFFECTS.register("jinrai_backlash",
+            luckytail.katanacraft.effect.JinraiBacklashEffect::new);
 }

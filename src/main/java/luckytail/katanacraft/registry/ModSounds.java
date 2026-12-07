@@ -26,6 +26,11 @@ public final class ModSounds {
     /** 技名が斬り口で斬られる音（一番鋭いところが鳴り始めから約0.45秒後） */
     public static final RegistryObject<SoundEvent> TITLE_CUT = register("ult.title_cut");
 
+    /** 紫電・迅雷降臨の発動（パンチ寸止め） */
+    public static final RegistryObject<SoundEvent> JINRAI_START = register("jinrai.start");
+    /** 紫電・迅雷降臨の終わり（スローモーション終了） */
+    public static final RegistryObject<SoundEvent> JINRAI_END = register("jinrai.end");
+
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, name)));
     }

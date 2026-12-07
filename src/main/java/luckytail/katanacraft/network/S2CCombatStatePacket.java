@@ -27,11 +27,16 @@ public class S2CCombatStatePacket {
     public final int ultStars;
     public final float ultGauge;
     public final boolean ultBusy;
+    /** 右クリック / 左クリックで放つ奥義（KatanaTechnique の番号、-1 で無し） */
+    public final int ultUse, ultAttack;
+    /** 迅雷降臨の最中か */
+    public final boolean jinrai;
 
     public S2CCombatStatePacket(float posture, float maxPosture, boolean guarding, byte[] runes, int sequenceLength,
                                 int runeTimer, int artCooldown, int artCooldownMax, boolean artFired,
                                 int parryStacks, int parriesToEmpower, int empoweredTicks, int empowerDuration,
-                                boolean ultEquipped, int ultStars, float ultGauge, boolean ultBusy) {
+                                boolean ultEquipped, int ultStars, float ultGauge, boolean ultBusy,
+                                int ultUse, int ultAttack, boolean jinrai) {
         this.posture = posture;
         this.maxPosture = maxPosture;
         this.guarding = guarding;
@@ -49,6 +54,9 @@ public class S2CCombatStatePacket {
         this.ultStars = ultStars;
         this.ultGauge = ultGauge;
         this.ultBusy = ultBusy;
+        this.ultUse = ultUse;
+        this.ultAttack = ultAttack;
+        this.jinrai = jinrai;
     }
 
     public S2CCombatStatePacket(FriendlyByteBuf buf) {
@@ -69,6 +77,9 @@ public class S2CCombatStatePacket {
         this.ultStars = buf.readVarInt();
         this.ultGauge = buf.readFloat();
         this.ultBusy = buf.readBoolean();
+        this.ultUse = buf.readByte();
+        this.ultAttack = buf.readByte();
+        this.jinrai = buf.readBoolean();
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -89,6 +100,9 @@ public class S2CCombatStatePacket {
         buf.writeVarInt(ultStars);
         buf.writeFloat(ultGauge);
         buf.writeBoolean(ultBusy);
+        buf.writeByte(ultUse);
+        buf.writeByte(ultAttack);
+        buf.writeBoolean(jinrai);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {

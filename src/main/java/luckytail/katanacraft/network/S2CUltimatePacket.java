@@ -20,8 +20,10 @@ public class S2CUltimatePacket {
     public final int targetId;
     public final Vec3 targetPos;
     public final float radius;
+    /** 技名を出すか */
+    public final boolean title;
 
-    public S2CUltimatePacket(int event, int casterId, Vec3 center, float yaw, int targetId, Vec3 targetPos, float radius) {
+    public S2CUltimatePacket(int event, int casterId, Vec3 center, float yaw, int targetId, Vec3 targetPos, float radius, boolean title) {
         this.event = event;
         this.casterId = casterId;
         this.center = center;
@@ -29,6 +31,7 @@ public class S2CUltimatePacket {
         this.targetId = targetId;
         this.targetPos = targetPos;
         this.radius = radius;
+        this.title = title;
     }
 
     public S2CUltimatePacket(FriendlyByteBuf buf) {
@@ -39,6 +42,7 @@ public class S2CUltimatePacket {
         this.targetId = buf.readVarInt();
         this.targetPos = new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble());
         this.radius = buf.readFloat();
+        this.title = buf.readBoolean();
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -53,6 +57,7 @@ public class S2CUltimatePacket {
         buf.writeDouble(targetPos.y);
         buf.writeDouble(targetPos.z);
         buf.writeFloat(radius);
+        buf.writeBoolean(title);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {

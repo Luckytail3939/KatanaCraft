@@ -62,14 +62,15 @@ public final class CombatManager {
     /** 弾き（パリィ）1回ごと */
     public static final float ULT_PER_PARRY = 8F;
 
-    /** 奥義を装備した紫電を持っているか */
+    /** 奥義（刻断ち・迅雷降臨のどれか）を装備した紫電を持っているか */
     public static boolean ultEquipped(ServerPlayer p) {
         ItemStack s = p.getMainHandItem();
-        return s.getItem() instanceof ShidenItem && KatanaSoul.isActive(s, KatanaTechnique.TOKITACHI);
+        return s.getItem() instanceof ShidenItem && KatanaSoul.hasUlt(s);
     }
 
     public static void addUltGauge(ServerPlayer p, float amount) {
-        if (!ultEquipped(p) || UltimateManager.isBusy(p)) return;
+        if (!ultEquipped(p) || UltimateManager.isBusy(p) || JinraiManager.isActive(p) || ChikuraiManager.isActive(p)
+                || RaikyoManager.isActive(p)) return;
         CombatState s = get(p);
         float before = s.ultGauge;
         s.ultGauge = Math.min(ULT_GAUGE_MAX, s.ultGauge + amount);
@@ -87,7 +88,15 @@ public final class CombatManager {
         s.runes.clear();
         s.parryTicks = 0;
         s.guardHeld = false;
-        startAction(p, s, KatanaAction.ULTIMATE, KatanaAction.ULTIMATE.duration);
+        startAction(p, s, KatanaAction.ULTIMATE, UltimateManager.endTick(luckytail.katanacraft.Config.ULT_SHOW_TITLE.get()));
+    }
+
+    /** そのボタンで放つ奥義の番号（-1 で無し） */
+    private static int ultIndex(ServerPlayer p, int button) {
+        ItemStack st = p.getMainHandItem();
+        if (!(st.getItem() instanceof ShidenItem)) return -1;
+        KatanaTechnique t = KatanaSoul.ultFor(st, button);
+        return t != null ? t.ordinal() : -1;
     }
 
     public static CombatState get(ServerPlayer p) {
@@ -166,6 +175,7 @@ public final class CombatManager {
 
         KatanaAction action = actionFor(s, input);
         float cost = costOf(action);
+        if (JinraiManager.isActive(p)) cost *= JinraiManager.POSTURE_COST_MULT; // 迅雷降臨の間は体幹が減りにくい
         if (s.posture < cost) {
             // 体幹不足: 攻撃が出ない（ルーンも刻まれない）
             AttackHelper.sound(p, SoundEvents.PLAYER_ATTACK_WEAK, 0.8F, 0.6F);
@@ -396,7 +406,8 @@ public final class CombatManager {
                 s.runeTimer, s.artCooldown, Config.ART_COOLDOWN_TICKS.get(), s.artFiredPending,
                 s.parryStacks, Config.PARRIES_TO_EMPOWER.get(), s.empoweredTicks, Config.EMPOWER_DURATION_TICKS.get(),
                 ultEquipped(p), KatanaSoul.stars(p.getMainHandItem()), s.ultGauge / ULT_GAUGE_MAX,
-                UltimateManager.isBusy(p)));
+                UltimateManager.isBusy(p) || ChikuraiManager.isActive(p) || RaikyoManager.isActive(p), ultIndex(p, KatanaTechnique.BIND_USE), ultIndex(p, KatanaTechnique.BIND_ATTACK),
+                JinraiManager.isActive(p)));
 
         if (s.artFiredPending) {
             s.artFiredPending = false;
@@ -488,6 +499,7 @@ public final class CombatManager {
         s.lastGuardHitTick = p.tickCount;
 
         float cost = Config.GUARD_POSTURE_BASE.get().floatValue() + amount * Config.GUARD_POSTURE_PER_DAMAGE.get().floatValue();
+        if (JinraiManager.isActive(p)) cost *= JinraiManager.POSTURE_COST_MULT;
         s.posture -= cost;
         s.ticksSincePostureHit = 0;
         s.dirty = true;

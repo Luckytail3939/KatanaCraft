@@ -1,0 +1,7 @@
+{
+  "type": "katanacraft:raiju_shrine",
+  "biomes": "#katanacraft:has_structure/raiju_shrine",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}
