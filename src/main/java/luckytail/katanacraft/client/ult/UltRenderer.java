@@ -53,7 +53,8 @@ public final class UltRenderer {
 
     @SubscribeEvent
     public static void onStage(RenderLevelStageEvent event) {
-        if (UltClient.DOMAINS.isEmpty() && UltClient.charge <= 0F && UltClient.lockedId < 0 && ScorchMarks.isEmpty()) return;
+        if (UltClient.DOMAINS.isEmpty() && UltClient.charge <= 0F && UltClient.lockedId < 0 && ScorchMarks.isEmpty()
+                && !luckytail.katanacraft.client.shinkoku.ShinkokuClient.any()) return;
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
             grayPass(event.getPartialTick(), event.getPoseStack(), event.getProjectionMatrix());
         } else if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
@@ -92,7 +93,7 @@ public final class UltRenderer {
             float f = Mth.clamp(d.time(partial) / UltimateManager.EXPAND, 0F, 1F);
             k = Math.max(k, f * f * (3 - 2 * f));
         }
-        return k;
+        return Math.max(k, luckytail.katanacraft.client.shinkoku.ShinkokuClient.darkness(partial));
     }
 
     /** 霧（遠くと空の色）を暗い赤黒に */
@@ -125,10 +126,22 @@ public final class UltRenderer {
             float a = sr < 0 ? Mth.clamp(d.time(partial) / UltimateManager.EXPAND, 0F, 1F) : 1F - Mth.clamp(sr / 14F, 0F, 1F);
             if (a > alpha) { alpha = a; dom = d; }
         }
-        if (dom == null || alpha <= 0.01F) return;
+        Vec3 dir;
+        float moonTime;
+        if (dom != null && alpha > 0.01F) {
+            dir = moonDir(dom);
+            moonTime = dom.time(partial);
+        } else {
+            // 神刻断ちの月
+            float[] sm = luckytail.katanacraft.client.shinkoku.ShinkokuClient.moon(partial);
+            if (sm == null || sm[0] <= 0.01F) return;
+            alpha = sm[0];
+            float r = sm[1] * Mth.DEG_TO_RAD;
+            dir = moonDir(new Vec3(-Mth.sin(r), 0, Mth.cos(r)));
+            moonTime = sm[2];
+        }
         Minecraft mc = Minecraft.getInstance();
         Vec3 cp = camera.getPosition();
-        Vec3 dir = moonDir(dom);
         double dist = Math.max(60, mc.gameRenderer.getDepthFar() * 0.45);
         Vec3 c = cp.add(dir.scale(dist));
         double rad = dist * Math.tan(Math.toRadians(MOON_SIZE_DEG));
@@ -166,7 +179,7 @@ public final class UltRenderer {
         // 月面（海やクレーターの模様）。絵の明るさに赤を掛け、絵の丸い形のとおりに貼る
         net.minecraft.client.renderer.RenderType rt = net.minecraft.client.renderer.RenderType.text(MOON);
         VertexConsumer mv = src.getBuffer(rt);
-        float pulse = 0.95F + 0.05F * Mth.sin((dom.time(partial)) * 0.15F);
+        float pulse = 0.95F + 0.05F * Mth.sin(moonTime * 0.15F);
         int rr = (int) (225 * pulse), gg = (int) (52 * pulse), bb = (int) (42 * pulse), aa = (int) (255 * alpha);
         double mr = rad * 0.62;
         Vec3[] q = {c.add(left.scale(mr)).add(up.scale(mr)), c.subtract(left.scale(mr)).add(up.scale(mr)),
@@ -211,7 +224,13 @@ public final class UltRenderer {
             mirror = sr < 0 ? 1F : Math.max(0F, 1F - sr / 14F);
             break;
         }
-        if (radius < 0) return;
+        float[] sg = null;
+        if (radius < 0) {
+            sg = luckytail.katanacraft.client.shinkoku.ShinkokuClient.gray(partial);
+            if (sg == null) return;
+            radius = sg[0];
+            invert = sg[1];
+        }
 
         RenderTarget main = mc.getMainRenderTarget();
         if (copy == null || copy.width != main.width || copy.height != main.height) {
@@ -235,7 +254,13 @@ public final class UltRenderer {
         GRAY_SHADER.safeGetUniform("Radius").set(radius);
         GRAY_SHADER.safeGetUniform("Invert").set(invert);
         GRAY_SHADER.safeGetUniform("Aspect").set(main.width / (float) Math.max(1, main.height));
-        setupMirror(mirrorDom, mirror, cp, ps, proj, partial);
+        if (sg != null) {
+            // 神刻断ちの鏡（ウユニ塩湖）: {半径, 反転, 鏡の濃さ, 鏡の半径, 中心x, 中心y, 中心z, 向き, 時間}
+            setupMirrorRaw(sg[2], sg[3], new Vec3(sg[4], sg[5], sg[6]), null,
+                    moonDir(new Vec3(-Mth.sin(sg[7] * Mth.DEG_TO_RAD), 0, Mth.cos(sg[7] * Mth.DEG_TO_RAD))), sg[8], cp, ps, proj);
+        } else {
+            setupMirror(mirrorDom, mirror, cp, ps, proj, partial);
+        }
         BufferBuilder b = Tesselator.getInstance().getBuilder();
         b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         b.vertex(-1, -1, 0).uv(0, 0).endVertex();
@@ -274,9 +299,33 @@ public final class UltRenderer {
         RenderSystem.setShaderTexture(2, mc.getTextureManager().getTexture(MOON).getId());
     }
 
+    /** 鏡の設定（領域に頼らない版） */
+    private static void setupMirrorRaw(float mirror, float r, Vec3 center, Vec3 target, Vec3 md, float time, Vec3 cp, PoseStack ps, Matrix4f proj) {
+        ShaderInstance sh = GRAY_SHADER;
+        Minecraft mc = Minecraft.getInstance();
+        sh.safeGetUniform("Mirror").set(mirror);
+        sh.safeGetUniform("MirrorR").set(r);
+        sh.safeGetUniform("Center").set((float) (center.x - cp.x), (float) (center.y - cp.y), (float) (center.z - cp.z));
+        if (target != null) sh.safeGetUniform("Target").set((float) (target.x - cp.x), (float) (target.y - cp.y), (float) (target.z - cp.z));
+        else sh.safeGetUniform("Target").set(0F, -9999F, 1.0e5F);
+        sh.safeGetUniform("MoonDir").set((float) md.x, (float) md.y, (float) md.z);
+        sh.safeGetUniform("MoonSize").set((float) (0.62 * Math.tan(Math.toRadians(MOON_SIZE_DEG))));
+        sh.safeGetUniform("Time").set(time / 20F);
+        Matrix4f view = new Matrix4f(ps.last().pose());
+        sh.safeGetUniform("ViewM").set(view);
+        sh.safeGetUniform("InvViewM").set(new Matrix4f(view).invert());
+        sh.safeGetUniform("ProjM").set(proj);
+        sh.safeGetUniform("InvProjM").set(new Matrix4f(proj).invert());
+        RenderSystem.setShaderTexture(1, copy.getDepthTextureId());
+        RenderSystem.setShaderTexture(2, mc.getTextureManager().getTexture(MOON).getId());
+    }
+
     /** 血の月の方向（技を放つ方向から MOON_RIGHT_DEG 右、高さ MOON_ELEVATION_DEG） */
     static Vec3 moonDir(UltClient.ClientDomain d) {
-        Vec3 fw = d.forward();
+        return moonDir(d.forward());
+    }
+
+    static Vec3 moonDir(Vec3 fw) {
         Vec3 right = new Vec3(-fw.z, 0, fw.x);
         double side = Math.toRadians(MOON_RIGHT_DEG);
         Vec3 f = fw.scale(Math.cos(side)).add(right.scale(Math.sin(side)));

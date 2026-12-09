@@ -138,7 +138,9 @@ public final class UltClient {
     /** 自分が奥義を放っている、または時の中で止まっている（操作できない） */
     public static boolean inputLocked() {
         return frozenLocal || localCast() != null || luckytail.katanacraft.client.goku.GokuClient.localActive()
-                || luckytail.katanacraft.client.raiei.RaieiClient.localActive();
+                || luckytail.katanacraft.client.raiei.RaieiClient.localActive()
+                || luckytail.katanacraft.client.jorogumo.JorogumoClient.localActive()
+                || luckytail.katanacraft.client.shinkoku.ShinkokuClient.localActive();
     }
 
     // ------------------------------------------------------------------ 通信
@@ -187,7 +189,7 @@ public final class UltClient {
     private static boolean canCharge(Minecraft mc) {
         LocalPlayer p = mc.player;
         return p != null && mc.screen == null && !p.isSpectator() && p.isShiftKeyDown()
-                && p.getMainHandItem().getItem() instanceof ShidenItem
+                && p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem
                 && ClientKatanaState.ultReady() && !inputLocked();
     }
 
@@ -196,7 +198,7 @@ public final class UltClient {
         Minecraft mc = Minecraft.getInstance();
         luckytail.katanacraft.soul.KatanaTechnique tech = ClientKatanaState.selectedTech();
         if (!charged() || !canCharge(mc) || sent || !ClientKatanaState.techReady(tech)) return false;
-        boolean toki = tech == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI;
+        boolean toki = tech == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || tech == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU;
         int[] locks = new int[0];
         if (tech == luckytail.katanacraft.soul.KatanaTechnique.RAIEI) {
             // 雷影乱舞: 刻断ちと同じく、溜めている間にロックオンした敵へ
@@ -219,7 +221,7 @@ public final class UltClient {
         }
         ModNetwork.CHANNEL.sendToServer(new C2SUltimatePacket(toki ? lockedId : -1, tech.ordinal(), locks));
         sent = true;
-        if (!toki) {
+        if (tech != luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI) {
             charge = 0F;
             lockedId = -1;
         }
@@ -230,7 +232,8 @@ public final class UltClient {
     private static boolean tokitachiReady() {
         // 刻断ち・雷影乱舞: シフトで溜めている間、視線の先の敵を自動でロックオンする
         var sel = ClientKatanaState.selectedTech();
-        return (sel == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || sel == luckytail.katanacraft.soul.KatanaTechnique.RAIEI)
+        return (sel == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || sel == luckytail.katanacraft.soul.KatanaTechnique.RAIEI
+                || sel == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU)
                 && ClientKatanaState.techReady(sel);
     }
 

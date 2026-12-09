@@ -48,6 +48,8 @@ public final class SoulEvents {
     /** 魂を与え、段階が上がったら知らせる */
     public static void grant(ServerPlayer sp, ItemStack stack, int amount) {
         int before = KatanaSoul.level(stack);
+        java.util.List<KatanaTechnique> had = new java.util.ArrayList<>();
+        for (KatanaTechnique t : KatanaTechnique.values()) if (KatanaSoul.learned(stack, t)) had.add(t);
         int up = KatanaSoul.addPoints(stack, amount);
         if (up <= 0) return;
         int after = before + up;
@@ -55,8 +57,8 @@ public final class SoulEvents {
                 .withStyle(ChatFormatting.LIGHT_PURPLE), false);
         sp.level().playSound(null, sp.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.2F, 0.7F);
         sp.level().playSound(null, sp.blockPosition(), SoundEvents.AMETHYST_BLOCK_RESONATE, SoundSource.PLAYERS, 1F, 0.8F);
-        for (KatanaTechnique t : KatanaTechnique.values()) {
-            if (t.allowedOn(stack.getItem()) && t.level > before && t.level <= after) {
+        for (KatanaTechnique t : KatanaTechnique.listedValues()) {
+            if (!had.contains(t) && KatanaSoul.learned(stack, t)) {
                 sp.displayClientMessage(Component.translatable("message.katanacraft.technique_learned", t.displayName())
                         .withStyle(ChatFormatting.GOLD), false);
                 sp.level().playSound(null, sp.blockPosition(), SoundEvents.UI_TOAST_CHALLENGE_COMPLETE, SoundSource.PLAYERS, 0.8F, 1.2F);
@@ -80,10 +82,58 @@ public final class SoulEvents {
 
     // ------------------------------------------------------------------ テスト用コマンド（OPのみ）
 
+    /** 刀の種類の名前（katanacraft の刀だけ。名前空間は省く） */
+    private static java.util.List<String> katanaNames() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (net.minecraft.world.item.Item it : net.minecraftforge.registries.ForgeRegistries.ITEMS.getValues()) {
+            if (!(it instanceof KatanaItem)) continue;
+            net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(it);
+            if (id != null) out.add(id.getNamespace().equals(Katanacraft.MODID) ? id.getPath() : id.toString());
+        }
+        return out;
+    }
+
+    private static int inherit(net.minecraft.commands.CommandSourceStack src, @javax.annotation.Nullable String name, int quality)
+            throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        ServerPlayer sp = src.getPlayerOrException();
+        ItemStack target = sp.getMainHandItem();
+        if (!(target.getItem() instanceof KatanaItem)) {
+            src.sendFailure(Component.translatable("command.katanacraft.inherit.no_katana"));
+            return 0;
+        }
+        net.minecraft.world.item.Item fromItem;
+        net.minecraft.nbt.CompoundTag fromSoul;
+        if (name == null) {
+            ItemStack off = sp.getOffhandItem();
+            if (!(off.getItem() instanceof KatanaItem)) {
+                src.sendFailure(Component.translatable("command.katanacraft.inherit.no_offhand"));
+                return 0;
+            }
+            KatanaSoul.syncLearned(off);
+            fromItem = off.getItem();
+            fromSoul = KatanaSoul.get(off).copy();
+        } else {
+            net.minecraft.resources.ResourceLocation id = net.minecraft.resources.ResourceLocation.tryParse(
+                    name.contains(":") ? name : Katanacraft.MODID + ":" + name);
+            fromItem = id != null ? net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(id) : null;
+            if (!(fromItem instanceof KatanaItem)) {
+                src.sendFailure(Component.translatable("command.katanacraft.inherit.unknown", name));
+                return 0;
+            }
+            fromSoul = new net.minecraft.nbt.CompoundTag();
+        }
+        int lost = KatanaSoul.inheritInto(target, fromSoul, fromItem, quality);
+        CombatManager.get(sp).dirty = true;
+        net.minecraft.world.item.Item fi = fromItem;
+        src.sendSuccess(() -> Component.translatable("command.katanacraft.inherit.done", target.getHoverName(),
+                Component.translatable(fi.getDescriptionId()), quality, lost), false);
+        return 1;
+    }
+
     @SubscribeEvent
     public static void onCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("katanacraft").requires(s -> s.hasPermission(2))
-                .then(Commands.literal("soul").then(Commands.argument("amount", IntegerArgumentType.integer(1, 99999))
+                .then(Commands.literal("soul").then(Commands.argument("amount", IntegerArgumentType.integer(1, 10000000))
                         .executes(ctx -> {
                             ServerPlayer sp = ctx.getSource().getPlayerOrException();
                             ItemStack stack = sp.getMainHandItem();
@@ -93,6 +143,22 @@ public final class SoulEvents {
                                     + " (Lv." + KatanaSoul.level(stack) + ")"), false);
                             return 1;
                         })))
+                // 右手の刀に別の刀を受け継がせる（再鍛造の元にしたことにする）
+                //   /katanacraft inherit offhand [出来栄え]   … 左手に持った刀（技・特性・系譜ごと）
+                //   /katanacraft inherit <刀の名前> [出来栄え] … その種類の刀（shiden / meishi / uchigatana）
+                .then(Commands.literal("inherit")
+                        .then(Commands.literal("offhand")
+                                .executes(ctx -> inherit(ctx.getSource(), null, 100))
+                                .then(Commands.argument("quality", IntegerArgumentType.integer(0, 100))
+                                        .executes(ctx -> inherit(ctx.getSource(), null, IntegerArgumentType.getInteger(ctx, "quality")))))
+                        .then(Commands.argument("katana", com.mojang.brigadier.arguments.StringArgumentType.word())
+                                .suggests((ctx, b) -> net.minecraft.commands.SharedSuggestionProvider.suggest(katanaNames(), b))
+                                .executes(ctx -> inherit(ctx.getSource(),
+                                        com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "katana"), 100))
+                                .then(Commands.argument("quality", IntegerArgumentType.integer(0, 100))
+                                        .executes(ctx -> inherit(ctx.getSource(),
+                                                com.mojang.brigadier.arguments.StringArgumentType.getString(ctx, "katana"),
+                                                IntegerArgumentType.getInteger(ctx, "quality"))))))
                 // 右手の刀の奥義ゲージを設定（0〜100）: /katanacraft gauge 100
                 .then(Commands.literal("gauge").then(Commands.argument("value", IntegerArgumentType.integer(0, 100))
                         .executes(ctx -> {

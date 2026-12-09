@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "katanacraft:memento_crystal"
+    },
+    {
+      "item": "katanacraft:memento_crystal"
+    },
+    {
+      "item": "katanacraft:memento_crystal"
+    },
+    {
+      "item": "minecraft:glass_bottle"
+    },
+    {
+      "item": "minecraft:ghast_tear"
+    }
+  ],
+  "result": {
+    "item": "katanacraft:divinity_serum"
+  }
+}

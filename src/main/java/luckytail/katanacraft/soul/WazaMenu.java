@@ -63,7 +63,7 @@ public class WazaMenu extends AbstractContainerMenu implements ActionMenu {
     public void handleAction(ServerPlayer player, int action, int a, int b, int c) {
         if (action != A_TOGGLE && action != A_BIND) return;
         ItemStack k = katana.getItem(0);
-        KatanaTechnique[] all = KatanaTechnique.values();
+        KatanaTechnique[] all = KatanaTechnique.listedValues();
         if (!(k.getItem() instanceof KatanaItem) || a < 0 || a >= all.length) return;
         if (action == A_BIND) {
             KatanaTechnique t = all[a];

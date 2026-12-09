@@ -1,0 +1,7 @@
+{
+  "parent": "katanacraft:item/shiden_sheath_3d",
+  "textures": {
+    "0": "katanacraft:item/meishi_model",
+    "particle": "katanacraft:item/meishi_model"
+  }
+}

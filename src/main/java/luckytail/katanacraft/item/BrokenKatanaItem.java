@@ -37,6 +37,8 @@ public class BrokenKatanaItem extends SteelItem {
         steel.putInt("Carbon", carbon);
         if (!steel.contains("Impurity")) steel.putInt("Impurity", 30);
         if (katana.getItem() instanceof ShidenItem) steel.putBoolean("Shiden", true);
+        if (katana.getItem() instanceof MeishiItem) steel.putBoolean("Meishi", true);
+        KatanaSoul.syncLearned(katana); // 会得した技を書き残してから魂を移す
         out.getOrCreateTag().put(SteelData.TAG, steel);
         if (KatanaStats.has(katana)) ForgedPartItem.setQuality(out, k.getInt("Quality"));
         if (KatanaSoul.has(katana)) out.getTag().put(KatanaSoul.TAG, KatanaSoul.get(katana).copy());

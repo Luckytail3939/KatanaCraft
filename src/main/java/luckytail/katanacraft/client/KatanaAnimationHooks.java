@@ -107,6 +107,8 @@ public final class KatanaAnimationHooks {
         String name = animationName(player, action);
         boolean alreadyDrawn = ClientDrawState.isDrawnOrDrawing(player);
         boolean firstPerson = isLocalFirstPerson(player);
+        // 一人称ビューモデルが見せる動きなら、一人称では PlayerAnimator の腕を描かない（三人称は今まで通り）
+        boolean fp = luckytail.katanacraft.client.fp.FpViewmodel.onAction(player, action, alreadyDrawn);
 
         // 優先順: (_drawn)(_fp) → (_drawn) → (_fp) → 通常版
         KeyframeAnimation anim = null;
@@ -120,7 +122,7 @@ public final class KatanaAnimationHooks {
         if (layer == null) return;
 
         KeyframeAnimationPlayer playerAnim = new KeyframeAnimationPlayer(anim)
-                .setFirstPersonMode(FirstPersonMode.THIRD_PERSON_MODEL)  // 一人称でも腕と刀を表示
+                .setFirstPersonMode(fp ? FirstPersonMode.VANILLA : FirstPersonMode.THIRD_PERSON_MODEL)  // 一人称でも腕と刀を表示
                 .setFirstPersonConfiguration(FIRST_PERSON_PARTS);
         layer.replaceAnimationWithFade(
                 AbstractFadeModifier.standardFadeIn(FADE_TICKS, Ease.INOUTSINE),
@@ -130,6 +132,7 @@ public final class KatanaAnimationHooks {
     /** 名前でアニメーションを再生する（技など、KatanaAction 以外の動き）。見つからなければ何もしない */
     public static void playNamed(Player player, String name, int fadeTicks) {
         if (!(player instanceof AbstractClientPlayer clientPlayer)) return;
+        if (player == net.minecraft.client.Minecraft.getInstance().player) luckytail.katanacraft.client.fp.FpViewmodel.stop();
         KeyframeAnimation anim = find(name, true);
         ModifierLayer<IAnimation> layer = layerOf(clientPlayer);
         if (anim == null || layer == null) return;

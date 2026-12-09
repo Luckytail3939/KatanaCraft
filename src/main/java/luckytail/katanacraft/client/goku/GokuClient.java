@@ -133,7 +133,7 @@ public final class GokuClient {
     private static boolean gokuSelected(Minecraft mc) {
         var t = ClientKatanaState.selectedTech();
         return mc.player != null && mc.screen == null && !localActive() && !luckytail.katanacraft.client.raiei.RaieiClient.localActive()
-                && mc.player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.ShidenItem
+                && mc.player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem
                 && t == luckytail.katanacraft.soul.KatanaTechnique.GOKUJIRAISOU;
     }
 

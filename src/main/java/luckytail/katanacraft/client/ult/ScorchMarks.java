@@ -89,6 +89,11 @@ public final class ScorchMarks {
     }
 
     public static void addPath(Vec3 from, Vec3 to, long tag, long seed) {
+        addPath(from, to, tag, seed, 1.0, false);
+    }
+
+    /** 幅 width（ブロック）の焼け筋。taper = 始点ほど太く、先へ細る */
+    public static void addPath(Vec3 from, Vec3 to, long tag, long seed, double width, boolean taper) {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null) return;
         Vec3 d = new Vec3(to.x - from.x, 0, to.z - from.z);
@@ -104,10 +109,11 @@ public final class ScorchMarks {
         List<Pt> cur = new ArrayList<>();
         Vec3 last = null;
         double v = 0;
-        for (double s = 0.6; s <= len + 1.0; s += STEP) {
+        double step = STEP * Math.max(1, width * 0.5);
+        for (double s = 0.6; s <= len + 1.0; s += step) {
             double f = Math.min(1, s / len);
             // 中心線はなめらかに揺らす（点ごとの乱数だとギザギザになる）
-            double wobble = 0.12 * Math.sin(s * 0.9 + ph1) + 0.06 * Math.sin(s * 2.3 + ph2);
+            double wobble = (0.12 * Math.sin(s * 0.9 + ph1) + 0.06 * Math.sin(s * 2.3 + ph2)) * Math.max(1, width * 0.6);
             Vec3 p = from.add(to.subtract(from).scale(f)).add(side.scale(wobble));
             Vec3 g = ground(level, new Vec3(p.x, Math.max(p.y, from.y), p.z));
             if (g == null || (last != null && Math.abs(g.y - last.y) > MAX_STEP_Y)) {
@@ -116,8 +122,9 @@ public final class ScorchMarks {
                 last = g;
                 if (g == null) continue;
             }
-            if (last != null && !cur.isEmpty()) v += g.distanceTo(cur.get(cur.size() - 1).pos()) / TILE;
-            double half = 0.5 * (0.9 + 0.6 * Math.sin(Math.PI * f) + 0.15 * Math.sin(s * 1.7 + ph2));
+            if (last != null && !cur.isEmpty()) v += g.distanceTo(cur.get(cur.size() - 1).pos()) / (TILE * Math.max(1, width * 0.7));
+            double shape = taper ? (1.15 - 0.85 * f) : (0.9 + 0.6 * Math.sin(Math.PI * f));
+            double half = 0.5 * width * (shape + 0.15 * Math.sin(s * 1.7 + ph2));
             cur.add(new Pt(g.add(0, 0.012 + lift, 0), side, half, v, 1F));
             last = g;
         }
@@ -194,7 +201,7 @@ public final class ScorchMarks {
     }
 
     private static void trim() {
-        while (MARKS.size() > 160) MARKS.remove(0);
+        while (MARKS.size() > 420) MARKS.remove(0);
     }
 
     public static void clear() {

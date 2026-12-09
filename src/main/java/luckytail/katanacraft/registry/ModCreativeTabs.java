@@ -20,6 +20,7 @@ public class ModCreativeTabs {
             .displayItems((params, output) -> {
                 output.accept(ModItems.SHIDEN.get());
                 output.accept(ModItems.UCHIGATANA.get());
+                output.accept(ModItems.MEISHI.get());
                 // 鍛冶
                 output.accept(ModItems.FORGE_HAMMER.get());
                 output.accept(ModBlocks.FUIGO.get());
@@ -37,6 +38,11 @@ public class ModCreativeTabs {
                 output.accept(ModItems.STINGRAY_SPAWN_EGG.get());
                 output.accept(ModBlocks.RAIJU_ALTAR.get());
                 output.accept(ModItems.SHIDEN_TAMAHAGANE.get());
+                output.accept(ModItems.MEISHI_SILK.get());
+                output.accept(ModItems.MEMENTO_CRYSTAL.get());
+                output.accept(ModBlocks.MEMENTO_CRYSTAL_CLUSTER.get());
+                output.accept(ModItems.DIVINITY_SERUM.get());
+                output.accept(ModItems.MEISHI_TAMAHAGANE.get());
                 output.accept(ModItems.KAWAGANE.get());
                 output.accept(ModItems.SHINGANE.get());
                 output.accept(ModItems.KOBUSE_BILLET.get());

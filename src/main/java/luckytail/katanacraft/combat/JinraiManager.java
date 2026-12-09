@@ -117,7 +117,7 @@ public final class JinraiManager {
         ItemStack st = p.getMainHandItem();
         CombatState s = CombatManager.get(p);
         return p.isAlive() && !p.isSpectator() && !isActive(p) && !UltimateManager.isBusy(p) && !ChikuraiManager.isActive(p) && !RaikyoManager.isActive(p)
-                && st.getItem() instanceof ShidenItem && KatanaSoul.isActive(st, KatanaTechnique.JINRAI)
+                && st.getItem() instanceof luckytail.katanacraft.item.KatanaItem && KatanaSoul.isActive(st, KatanaTechnique.JINRAI)
                 && KatanaSoul.stars(st) >= KatanaTechnique.JINRAI.starCost
                 && s.ultGauge >= CombatManager.ULT_GAUGE_MAX
                 && !p.hasEffect(ModEffects.GUARD_BREAK.get());
@@ -230,7 +230,7 @@ public final class JinraiManager {
         if (event.phase != TickEvent.Phase.END || !(event.player instanceof ServerPlayer p)) return;
         Active a = ACTIVE.get(p.getUUID());
         if (a == null) return;
-        if (!p.isAlive() || !(p.getMainHandItem().getItem() instanceof ShidenItem) || UltimateManager.isBusy(p)) {
+        if (!p.isAlive() || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem) || UltimateManager.isBusy(p)) {
             end(p, p.isAlive());
             return;
         }

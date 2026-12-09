@@ -61,5 +61,50 @@
         "stream": false
       }
     ]
+  },
+  "ult.stun_ring": {
+    "subtitle": "subtitles.katanacraft.ult.stun_ring",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/stun_ring",
+        "stream": false
+      }
+    ]
+  },
+  "ult.clone_slash": {
+    "subtitle": "subtitles.katanacraft.ult.clone_slash",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/clone_slash",
+        "stream": false
+      }
+    ]
+  },
+  "ult.gate_open": {
+    "subtitle": "subtitles.katanacraft.ult.gate_open",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/gate_open",
+        "stream": false
+      }
+    ]
+  },
+  "ult.gate_fire": {
+    "subtitle": "subtitles.katanacraft.ult.gate_fire",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/gate_fire",
+        "stream": false
+      }
+    ]
+  },
+  "ult.giant_slash": {
+    "subtitle": "subtitles.katanacraft.ult.giant_slash",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/giant_slash",
+        "stream": false
+      }
+    ]
   }
 }

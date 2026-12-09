@@ -20,7 +20,7 @@ public final class RaieiPlan {
     /** 跳ぶ前に屈んで溜める */
     public static final int JUMP_PREP = 6;
     /** 杭: 刀を掲げると空に門が開き（PORTAL_LEAD 前）、杭が少しずつ姿を現して（EMERGE）、順に飛んでいく */
-    public static final int STAKES = 3, STAKE_FIRST = 32, STAKE_GAP = 6, STAKE_FLIGHT = 5, PORTAL_LEAD = 12, EMERGE = 6;
+    public static final int STAKES = 3, STAKE_FIRST = 32, STAKE_GAP = 3, STAKE_FLIGHT = 4, PORTAL_LEAD = 12, EMERGE = 6;
     /** 分身: 体から抜け出して遠くの空へ散り（APPEAR）、一気に斬り込み（STRIKE）、敵を通り抜けて地面を滑る（SLIDE） */
     public static final int CLONES = 5, CLONE_FIRST = 56, CLONE_GAP = 10, CLONE_APPEAR = 5, CLONE_STRIKE = 3, CLONE_SLIDE = 6;
     public static final int CLONE_DASH = CLONE_STRIKE + CLONE_SLIDE;
@@ -48,6 +48,10 @@ public final class RaieiPlan {
     public final Vec3[] end = new Vec3[CLONES];
     public final Vec3[] stakeEnd = new Vec3[STAKES];
     public final Vec3[] portal = new Vec3[STAKES]; // 杭が現れる空の門
+    /** 杭が飛ぶ弧の曲がり具合（ベジェ曲線の制御点）。左右の杭は外へふくらんで、横から刺さる */
+    public final Vec3[] stakeCtrl = new Vec3[STAKES];
+    /** 杭の長さ（頭まで） */
+    public static final double STAKE_LEN = 4.6;
     public final Vec3 land;
 
     public final int finalStart, finalHit, burst, landEnd, total;
@@ -79,10 +83,14 @@ public final class RaieiPlan {
             double sx = (i - 1) * 2.8;
             portal[i] = sky.add(side.scale(sx)).add(h.scale(1.2)).add(0, 3.2 + (i == 1 ? 1.2 : 0), 0);
         }
-        // 杭は敵のまわりの地面に、斜めに突き立つ
+        // 杭は三方向（正面・左・右）から敵の体に打ち込まれる
         for (int i = 0; i < STAKES; i++) {
-            double a = i / (double) STAKES * Math.PI * 2 + 0.4;
-            stakeEnd[i] = enemy.add(Math.cos(a) * 0.7, enemyH * 0.35, Math.sin(a) * 0.7);
+            Vec3 from = i == 1 ? h : h.scale(0.15).add(side.scale(i == 0 ? -1 : 1)).normalize();
+            double y = enemyH * (i == 1 ? 0.55 : 0.4);
+            stakeEnd[i] = enemy.add(from.x * 0.15, y, from.z * 0.15);
+            Vec3 sm = portal[i].add(stakeEnd[i]).scale(0.5);
+            // 左右の杭: 外側へ大きくふくらむ弧
+            stakeCtrl[i] = i == 1 ? sm.add(0, 1.0, 0) : sm.add(side.scale((i == 0 ? -1 : 1) * 7.0)).add(0, 1.5, 0);
         }
         finalStart = cloneStart(CLONES - 1) + CLONE_APPEAR + CLONE_DASH + 8;
         finalHit = finalStart + FINAL_DASH;
@@ -232,16 +240,32 @@ public final class RaieiPlan {
         Vec3 dir = stakeDir(i);
         if (t < th) {
             double f = (t - (th - EMERGE)) / (double) EMERGE;
-            return portal[i].add(dir.scale(2.4 * f)); // 門から少しずつ姿を現す
+            return portal[i].add(dir.scale(STAKE_LEN * f)); // 門から少しずつ姿を現す
         }
-        Vec3 from = portal[i].add(dir.scale(2.4));
         double f = Mth.clamp((t - th) / (double) STAKE_FLIGHT, 0, 1);
-        return lerp(from, stakeEnd[i], f * f);
+        return bezier(i, f * (0.4 + 0.6 * f));
     }
 
-    /** 杭 i の向き（飛んでいく方向） */
+    private Vec3 bezier(int i, double f) {
+        Vec3 a = portal[i].add(stakeDir(i).scale(STAKE_LEN)), b = stakeCtrl[i], c = stakeEnd[i];
+        double g = 1 - f;
+        return a.scale(g * g).add(b.scale(2 * g * f)).add(c.scale(f * f));
+    }
+
+    /** 杭 i が門から出てくる向き */
     public Vec3 stakeDir(int i) {
-        return stakeEnd[i].subtract(portal[i]).normalize();
+        return stakeCtrl[i].subtract(portal[i]).normalize();
+    }
+
+    /** 杭 i の今の向き（弧の接線。刺さった後はそのまま） */
+    public Vec3 stakeDirAt(int i, float t) {
+        int th = stakeThrow(i);
+        if (t < th) return stakeDir(i);
+        double f = Mth.clamp((t - th) / (double) STAKE_FLIGHT, 0, 1);
+        f = f * (0.4 + 0.6 * f);
+        Vec3 a = portal[i].add(stakeDir(i).scale(STAKE_LEN));
+        Vec3 d = stakeCtrl[i].subtract(a).scale(2 * (1 - f)).add(stakeEnd[i].subtract(stakeCtrl[i]).scale(2 * f));
+        return d.lengthSqr() < 1e-6 ? stakeDir(i) : d.normalize();
     }
 
     // ------------------------------------------------------------------ 通信

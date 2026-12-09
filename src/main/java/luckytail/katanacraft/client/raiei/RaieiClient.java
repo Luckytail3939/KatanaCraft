@@ -270,6 +270,20 @@ public final class RaieiClient {
             return;
         }
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        // 杭の本体（帳の杭のような、頭が広く先が長い黒鉄の杭）
+        VertexConsumer body = buf.getBuffer(RenderType.debugQuads());
+        for (Cast c : CASTS.values()) {
+            float t = c.time(partial);
+            for (int i = 0; i < RaieiPlan.STAKES; i++) {
+                Vec3 tip = c.plan.stakeTip(i, t);
+                if (tip == null) continue;
+                float fade = t > c.plan.finalHit ? Mth.clamp(1F - (t - c.plan.finalHit) / 4F, 0F, 1F) : 1F;
+                if (fade <= 0.02F) continue;
+                double vis = t < RaieiPlan.stakeThrow(i) ? tip.distanceTo(c.plan.portal[i]) : RaieiPlan.STAKE_LEN;
+                StakeMesh.draw(ps.last().pose(), body, tip.subtract(cam), c.plan.stakeDirAt(i, t), RaieiPlan.STAKE_LEN, vis, fade);
+            }
+        }
+        buf.endBatch(RenderType.debugQuads());
         VertexConsumer vc = buf.getBuffer(RenderType.lightning());
         for (Cast c : CASTS.values()) {
             RaieiPlan plan = c.plan;
@@ -293,18 +307,24 @@ public final class RaieiClient {
                 ps.popPose();
                 RaijuFx.orb(ps.last(), vc, o.subtract(cam), 0.45F * open, seed + i * 3L, 0.5F * open);
             }
-            // 雷の杭
+            // 杭のまわりの雷（本体は StakeMesh）
             for (int i = 0; i < RaieiPlan.STAKES; i++) {
                 Vec3 tip = plan.stakeTip(i, t);
                 if (tip == null) continue;
-                Vec3 dir = plan.stakeDir(i);
-                // 門から出てくる間は、門より後ろを描かない
-                Vec3 tail = t < RaieiPlan.stakeThrow(i) ? plan.portal[i] : tip.subtract(dir.scale(2.4));
+                Vec3 dir = plan.stakeDirAt(i, t);
+                double vis = t < RaieiPlan.stakeThrow(i) ? tip.distanceTo(plan.portal[i]) : RaieiPlan.STAKE_LEN;
+                Vec3 tail = tip.subtract(dir.scale(Math.min(vis, RaieiPlan.STAKE_LEN * 0.75)));
                 if (tail.distanceToSqr(tip) < 0.01) continue;
                 boolean stuck = t >= RaieiPlan.stakeHit(i);
                 float fade = t > plan.finalHit ? Mth.clamp(1F - (t - plan.finalHit) / 4F, 0F, 1F) : 1F;
-                RaijuFx.glowBolt(ps.last(), vc, tail.subtract(cam), tip.subtract(cam), seed + i * 11L, 0.13F * fade, 6, stuck ? 0.08F : 0.2F, 0.95F * fade);
-                RaijuFx.bolt(ps.last(), vc, tail.subtract(cam), tip.subtract(cam), seed + i * 11L + 1, 0.04F, 4, 0.02F, 1F, 0.95F, 1F, fade);
+                RaijuFx.glowBolt(ps.last(), vc, tail.subtract(cam), tip.subtract(cam), seed + i * 11L, 0.035F * fade, 6, stuck ? 0.08F : 0.2F, 0.6F * fade);
+                if (!stuck && t >= RaieiPlan.stakeThrow(i)) {
+                    // 飛んでいる間の弧の軌跡
+                    float back = Math.max(RaieiPlan.stakeThrow(i), t - 2.5F);
+                    Vec3 b0 = plan.stakeTip(i, back);
+                    if (b0 != null && b0.distanceToSqr(tip) > 0.04)
+                        RaijuFx.glowBolt(ps.last(), vc, b0.subtract(cam), tip.subtract(cam), seed + i * 13L, 0.08F, 8, 0.15F, 0.7F);
+                }
                 if (stuck) {
                     // 杭から敵へ伸びる雷の鎖
                     RaijuFx.glowBolt(ps.last(), vc, tip.subtract(cam), plan.center().subtract(cam), seed + i * 5L + 3, 0.04F * fade, 7, 0.35F, 0.7F * fade);
@@ -378,7 +398,7 @@ public final class RaieiClient {
 
     private static final float[][] GHOST_COL = {{0.35F, 1.0F, 0.55F}, {0.3F, 1.0F, 0.95F}, {0.62F, 0.48F, 1.0F}, {1.0F, 0.42F, 0.85F}};
 
-    private static void drawClone(PoseStack ps, VertexConsumer vc, PlayerModel<AbstractClientPlayer> model, AbstractClientPlayer pl,
+    public static void drawClone(PoseStack ps, VertexConsumer vc, PlayerModel<AbstractClientPlayer> model, AbstractClientPlayer pl,
                                   Vec3 p, float yaw, Vec3 cam, boolean dashing, float cr, float cg, float cb, float alpha) {
         {
             ps.pushPose();

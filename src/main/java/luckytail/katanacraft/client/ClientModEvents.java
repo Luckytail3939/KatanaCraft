@@ -46,11 +46,24 @@ public final class ClientModEvents {
         });
     }
 
+    /** 一人称ビューモデルのアニメーションを、リソースの再読み込み（F3+T）で読み直す */
+    @SubscribeEvent
+    public static void onRegisterReloadListeners(net.minecraftforge.client.event.RegisterClientReloadListenersEvent event) {
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) rm -> {
+            luckytail.katanacraft.client.fp.FpPlayer.invalidate();
+            luckytail.katanacraft.client.shinkoku.RiftWorlds.invalidate();
+        });
+    }
+
     /** 腰に差す用の3Dモデルを読み込ませる（アイテムとしては直接参照されないため） */
     @SubscribeEvent
     public static void onRegisterAdditionalModels(ModelEvent.RegisterAdditional event) {
         for (Item item : ForgeRegistries.ITEMS.getValues()) {
-            if (item instanceof KatanaItem katana) event.register(katana.getHipModelLocation());
+            if (item instanceof KatanaItem katana) {
+                event.register(katana.getHipModelLocation());
+                event.register(katana.getDrawnModelLocation());  // 一人称ビューモデル
+                event.register(katana.getSheathModelLocation());
+            }
         }
     }
 
@@ -102,6 +115,14 @@ public final class ClientModEvents {
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "domain_gray"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
                 s -> luckytail.katanacraft.client.ult.UltRenderer.GRAY_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "shinkoku_warp"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.shinkoku.ShinkokuClient.WARP_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "shinkoku_portal"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR),
+                s -> luckytail.katanacraft.client.shinkoku.RiftWorlds.PORTAL_SHADER = s);
         event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "ult_marble"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),

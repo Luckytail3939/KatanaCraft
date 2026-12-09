@@ -23,6 +23,20 @@ public class ModEffects {
     public static final RegistryObject<MobEffect> VULNERABLE = EFFECTS.register("vulnerable",
             () -> new KatanaEffect(MobEffectCategory.HARMFUL, 0x8E2DE2));
 
+    /** 神格: 神格剤を打った状態。神刻断ちが撃てる。命を燃やす */
+    public static final RegistryObject<MobEffect> DIVINITY = EFFECTS.register("divinity",
+            luckytail.katanacraft.effect.DivinityEffect::new);
+
+    /** 神格の反動: 動き・攻撃が鈍る */
+    public static final RegistryObject<MobEffect> DIVINITY_BACKLASH = EFFECTS.register("divinity_backlash",
+            () -> new KatanaEffect(MobEffectCategory.HARMFUL, 0x5B4A6B)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED, "3a0e5b9e-6f4b-4d6a-9b77-0e8c3c2f1a01",
+                            -0.3D, AttributeModifier.Operation.MULTIPLY_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_DAMAGE, "3a0e5b9e-6f4b-4d6a-9b77-0e8c3c2f1a02",
+                            -0.3D, AttributeModifier.Operation.MULTIPLY_TOTAL)
+                    .addAttributeModifier(Attributes.ATTACK_SPEED, "3a0e5b9e-6f4b-4d6a-9b77-0e8c3c2f1a03",
+                            -0.3D, AttributeModifier.Operation.MULTIPLY_TOTAL));
+
     /** 雷の反動: 紫電・迅雷降臨の後、最大体力が減る（牛乳では消えない） */
     public static final RegistryObject<MobEffect> JINRAI_BACKLASH = EFFECTS.register("jinrai_backlash",
             luckytail.katanacraft.effect.JinraiBacklashEffect::new);

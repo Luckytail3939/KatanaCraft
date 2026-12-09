@@ -69,6 +69,8 @@ public final class ClientSlashFx {
     // ------------------------------------------------------------------
 
     public static void onAction(Player player, KatanaAction action) {
+        // 一人称ビューモデルが刀身の軌跡を描いているときは、固定の弧を出さない
+        if (luckytail.katanacraft.client.fp.FpViewmodel.ownsSlash(player, action)) return;
         switch (action) {
             // 通常斬撃
             case LIGHT_1 -> add(player, 4.8F, 225, 1.6F, 0.28F, 120, TILT, 2.5F);   // 右上→左下（袈裟斬り）

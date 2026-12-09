@@ -27,6 +27,9 @@ public class SteelItem extends ForgedPartItem {
     @Override
     public Component getName(ItemStack stack) {
         Component base = super.getName(stack);
+        if (shidenPrefix && SteelData.isMeishi(stack)) {
+            return Component.translatable("item.katanacraft.meishi_prefix", base).withStyle(ChatFormatting.DARK_PURPLE);
+        }
         if (shidenPrefix && SteelData.isShiden(stack)) {
             return Component.translatable("item.katanacraft.shiden_prefix", base).withStyle(ChatFormatting.LIGHT_PURPLE);
         }

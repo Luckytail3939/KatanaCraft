@@ -19,6 +19,9 @@ import java.util.List;
  *  Equipped  装備している技の id（最大 SLOTS 個）
  *  Stars     奥義の八芒星の灯った数（強化光波を放つたびに1つ灯る。8つで奥義の条件の1つ）
  *  Inherit   再鍛造で引き継いだ割合（%）… 説明文の表示用
+ *  Learned   これまでに会得した技の id。再鍛造しても消えず、系譜を継いだ刀ならどれでも使える
+ *  Traits    再鍛造で受け継いだ特性（KatanaTrait）
+ *  Lineage   元になった刀の種類（古い順）。例: ["katanacraft:shiden", "katanacraft:meishi"]
  *
  * 刀が折れると「折れた刀」に、再鍛造すると鋼（SteelData の "Soul"）に移り、
  * 工程を通って組み付けた新しい刀へ受け継がれる。
@@ -79,20 +82,66 @@ public final class KatanaSoul {
         if (amount <= 0) return 0;
         CompoundTag s = getOrCreate(stack);
         int before = levelOf(s.getInt("Points"));
-        int after = s.getInt("Points") + amount;
-        s.putInt("Points", Math.min(after, 99999));
+        // 上限なし（int があふれない所で止める）
+        long after = (long) s.getInt("Points") + amount;
+        s.putInt("Points", (int) Math.min(after, Integer.MAX_VALUE - 1L));
+        syncLearned(stack);
         return levelOf(s.getInt("Points")) - before;
     }
 
     public static float attackMultiplier(ItemStack stack) {
-        return 1F + level(stack) * ATTACK_PER_LEVEL;
+        return 1F + level(stack) * ATTACK_PER_LEVEL + overflowBonus(points(stack));
+    }
+
+    /**
+     * 魂の力: 最大の段階を超えてためた魂で、攻撃力が少しずつ上がる（上がり幅はだんだん減る）。
+     *  +4%（2000）・+9%（5000）・+17%（20000）・+27%（100000）…
+     */
+    public static float overflowBonus(int points) {
+        int over = points - THRESHOLDS[MAX_LEVEL];
+        if (over <= 0) return 0F;
+        return (float) (0.04 * (Math.log(1.0 + over / 1000.0) / Math.log(2.0)));
     }
 
     // ------------------------------------------------------------------ 技
 
-    /** この刀が会得している技 */
+    /** この刀が会得している技（今の刀で会得したもの＋系譜で受け継いだもの） */
     public static boolean learned(ItemStack stack, KatanaTechnique t) {
-        return t.allowedOn(stack.getItem()) && level(stack) >= t.level;
+        CompoundTag soul = get(stack);
+        // 系譜の技は、受け継いだ後も系譜（元の刀の連なり）が残っている刀でだけ使える
+        return (inherited(soul, t) && t.lineageOk(soul)) || learnable(stack, t);
+    }
+
+    /** 今の刀の特性・段階・系譜で会得できるか */
+    public static boolean learnable(ItemStack stack, KatanaTechnique t) {
+        if (!t.allowedOn(stack) || level(stack) < t.level) return false;
+        CompoundTag soul = get(stack);
+        if (!t.lineageOk(soul)) return false;
+        for (KatanaTechnique p : t.prereq) if (!inherited(soul, p) && !learnable(stack, p)) return false;
+        return true;
+    }
+
+    /** 魂に「会得済み」と書かれているか */
+    public static boolean inherited(CompoundTag soul, KatanaTechnique t) {
+        ListTag l = soul.getList("Learned", Tag.TAG_STRING);
+        for (int i = 0; i < l.size(); i++) if (l.getString(i).equals(t.id)) return true;
+        return false;
+    }
+
+    /** 今会得できる技を、魂の「会得済み」に書き足す（新しく書いた技を返す） */
+    public static List<KatanaTechnique> syncLearned(ItemStack stack) {
+        List<KatanaTechnique> added = new ArrayList<>();
+        if (!has(stack)) return added;
+        CompoundTag soul = getOrCreate(stack);
+        ListTag l = soul.getList("Learned", Tag.TAG_STRING);
+        for (KatanaTechnique t : KatanaTechnique.values()) {
+            if (!inherited(soul, t) && learnable(stack, t)) {
+                l.add(StringTag.valueOf(t.id));
+                added.add(t);
+            }
+        }
+        if (!added.isEmpty()) soul.put("Learned", l);
+        return added;
     }
 
     public static List<KatanaTechnique> equipped(ItemStack stack) {
@@ -193,16 +242,88 @@ public final class KatanaSoul {
         return Mth.clamp(0.25F + 0.75F * quality / 100F, 0.25F, 1F);
     }
 
-    /** 再鍛造: 魂の一部を新しい魂として作る（八芒星は消える） */
-    public static CompoundTag reforged(CompoundTag old, int quality) {
+    /**
+     * 再鍛造: 魂の一部を新しい魂として作る（八芒星は消える）。
+     *  会得した技はすべて受け継ぐ。特性は出来栄えに応じた数だけ（KatanaTrait.inheritSlots）。
+     * @param fromItem 元の刀の種類（折れた刀の "From"）。null なら不明
+     * @param newOwn   新しい刀が生まれつき持つ特性（受け継ぐ枠を使わない）
+     */
+    public static CompoundTag reforged(CompoundTag old, int quality, @javax.annotation.Nullable net.minecraft.world.item.Item fromItem,
+                                       @javax.annotation.Nullable KatanaTrait newOwn) {
         float ratio = inheritRatio(quality);
         CompoundTag s = new CompoundTag();
         s.putInt("Points", Math.round(points(old) * ratio));
         if (old.contains("Equipped")) s.put("Equipped", old.get("Equipped").copy());
         if (old.contains("Binds")) s.put("Binds", old.get("Binds").copy());
+        if (old.contains("Learned")) s.put("Learned", old.get("Learned").copy());
+        // 特性: 元の刀の生まれつき → 元の刀が受け継いでいたもの、の順に、枠の数だけ
+        List<KatanaTrait> cand = new ArrayList<>();
+        KatanaTrait own = fromItem != null ? KatanaTrait.intrinsic(fromItem) : null;
+        if (own != null) cand.add(own);
+        for (KatanaTrait t : KatanaTrait.inherited(old)) if (!cand.contains(t)) cand.add(t);
+        cand.remove(newOwn);
+        int slots = KatanaTrait.inheritSlots(quality);
+        List<KatanaTrait> kept = new ArrayList<>(cand.subList(0, Math.min(slots, cand.size())));
+        if (!kept.isEmpty()) s.put("Traits", KatanaTrait.write(kept));
+        if (cand.size() > kept.size()) s.putInt("TraitsLost", cand.size() - kept.size());
+        // 系譜
+        ListTag lin = old.getList("Lineage", Tag.TAG_STRING).copy();
+        if (fromItem != null) {
+            net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(fromItem);
+            if (id != null) lin.add(StringTag.valueOf(id.toString()));
+        }
+        while (lin.size() > 8) lin.remove(0);
+        if (!lin.isEmpty()) s.put("Lineage", lin);
         s.putInt("Inherit", Math.round(ratio * 100F));
         s.putInt("Reforged", old.getInt("Reforged") + 1);
         return s;
+    }
+
+    /**
+     * 今ある刀に、別の刀を「元にした」ことにして受け継がせる（コマンド用）。
+     * 魂の量はそのまま。会得した技はすべて足し、特性は出来栄えの枠の数まで、系譜には元の刀を足す。
+     * @param fromSoul 元の刀の魂（空でもよい: 種類だけ受け継ぐ）
+     * @return 受け継げなかった特性の数
+     */
+    public static int inheritInto(ItemStack target, CompoundTag fromSoul, net.minecraft.world.item.Item fromItem, int quality) {
+        CompoundTag s = getOrCreate(target);
+        // 技
+        ListTag learned = s.getList("Learned", Tag.TAG_STRING);
+        ListTag from = fromSoul.getList("Learned", Tag.TAG_STRING);
+        for (int i = 0; i < from.size(); i++) {
+            KatanaTechnique t = KatanaTechnique.byId(from.getString(i));
+            if (t != null && !inherited(s, t)) learned.add(StringTag.valueOf(t.id));
+        }
+        if (!learned.isEmpty()) s.put("Learned", learned);
+        // 特性: 今受け継いでいるもの → 元の刀の生まれつき → 元の刀が受け継いでいたもの
+        KatanaTrait own = KatanaTrait.intrinsic(target.getItem());
+        List<KatanaTrait> cand = new ArrayList<>(KatanaTrait.inherited(s));
+        KatanaTrait fromOwn = KatanaTrait.intrinsic(fromItem);
+        if (fromOwn != null && !cand.contains(fromOwn)) cand.add(fromOwn);
+        for (KatanaTrait t : KatanaTrait.inherited(fromSoul)) if (!cand.contains(t)) cand.add(t);
+        cand.remove(own);
+        int slots = KatanaTrait.inheritSlots(quality);
+        List<KatanaTrait> kept = new ArrayList<>(cand.subList(0, Math.min(slots, cand.size())));
+        if (kept.isEmpty()) s.remove("Traits");
+        else s.put("Traits", KatanaTrait.write(kept));
+        int lost = cand.size() - kept.size();
+        if (lost > 0) s.putInt("TraitsLost", lost);
+        // 系譜: 元の刀の系譜 → 元の刀 → 今の系譜（重なりは除く）
+        ListTag lin = new ListTag();
+        java.util.List<String> seen = new ArrayList<>();
+        ListTag fl = fromSoul.getList("Lineage", Tag.TAG_STRING);
+        for (int i = 0; i < fl.size(); i++) if (!seen.contains(fl.getString(i))) seen.add(fl.getString(i));
+        net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(fromItem);
+        if (id != null && !seen.contains(id.toString())) seen.add(id.toString());
+        ListTag tl = s.getList("Lineage", Tag.TAG_STRING);
+        for (int i = 0; i < tl.size(); i++) if (!seen.contains(tl.getString(i))) seen.add(tl.getString(i));
+        while (seen.size() > 8) seen.remove(0);
+        for (String v : seen) lin.add(StringTag.valueOf(v));
+        s.put("Lineage", lin);
+        s.putInt("Reforged", Math.max(1, s.getInt("Reforged")));
+        if (!s.contains("Inherit")) s.putInt("Inherit", Math.round(inheritRatio(quality) * 100F));
+        syncLearned(target);
+        return lost;
     }
 
     // ------------------------------------------------------------------ 説明文
@@ -213,21 +334,50 @@ public final class KatanaSoul {
         int lv = levelOf(pts);
         int next = nextThreshold(lv);
         Component progress = next < 0
-                ? Component.translatable("soul.katanacraft.max")
+                ? Component.translatable("soul.katanacraft.max_points", pts)
                 : Component.literal(pts + " / " + next);
         tooltip.add(Component.translatable("soul.katanacraft.level", lv, progress).withStyle(ChatFormatting.LIGHT_PURPLE));
         if (lv > 0) {
             tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.attack_bonus",
-                    Math.round(lv * ATTACK_PER_LEVEL * 100))).withStyle(ChatFormatting.DARK_PURPLE));
+                    Math.round((lv * ATTACK_PER_LEVEL + overflowBonus(pts)) * 100))).withStyle(ChatFormatting.DARK_PURPLE));
+        }
+        if (overflowBonus(pts) > 0) {
+            tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.overflow",
+                    String.format("%.1f", overflowBonus(pts) * 100))).withStyle(ChatFormatting.GOLD));
         }
         if (soul.getInt("Reforged") > 0) {
             tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.reforged",
                     soul.getInt("Reforged"), soul.getInt("Inherit"))).withStyle(ChatFormatting.DARK_PURPLE));
         }
+        // 特性
+        List<KatanaTrait> traits = new ArrayList<>();
+        KatanaTrait own = KatanaTrait.intrinsic(forItem.getItem());
+        if (own != null) traits.add(own);
+        for (KatanaTrait t : KatanaTrait.inherited(soul)) if (!traits.contains(t)) traits.add(t);
+        for (KatanaTrait t : traits) {
+            tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.trait", t.displayName()))
+                    .withStyle(t == own ? ChatFormatting.AQUA : ChatFormatting.DARK_AQUA));
+        }
+        if (soul.getInt("TraitsLost") > 0) {
+            tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.traits_lost", soul.getInt("TraitsLost")))
+                    .withStyle(ChatFormatting.DARK_GRAY));
+        }
+        ListTag lin = soul.getList("Lineage", Tag.TAG_STRING);
+        if (!lin.isEmpty()) {
+            net.minecraft.network.chat.MutableComponent line = Component.literal(" ").append(Component.translatable("soul.katanacraft.lineage"));
+            for (int i = 0; i < lin.size(); i++) {
+                net.minecraft.world.item.Item it = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                        net.minecraft.resources.ResourceLocation.tryParse(lin.getString(i)));
+                if (i > 0) line.append(" → ");
+                line.append(it != null ? Component.translatable(it.getDescriptionId()) : Component.literal("?"));
+            }
+            tooltip.add(line.withStyle(ChatFormatting.DARK_PURPLE));
+        }
         if (!showTechniques) return;
         ListTag list = soul.getList("Equipped", Tag.TAG_STRING);
         for (KatanaTechnique t : KatanaTechnique.values()) {
-            if (!t.allowedOn(forItem.getItem()) || lv < t.level) continue;
+            boolean native_ = (t.trait == null || traits.contains(t.trait)) && t.lineageOk(soul);
+            if (!(inherited(soul, t) && t.lineageOk(soul)) && (!native_ || lv < t.level)) continue;
             boolean on = false;
             for (int i = 0; i < list.size(); i++) if (list.getString(i).equals(t.id)) on = true;
             tooltip.add(Component.literal(on ? " ◆ " : " ◇ ").append(t.displayName())

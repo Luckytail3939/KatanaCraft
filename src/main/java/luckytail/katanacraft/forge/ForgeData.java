@@ -102,6 +102,7 @@ public class ForgeData {
     int folds;
     float foldHitScore;
     boolean shiden;
+    boolean meishi;
     /** 荒研ぎを始めたプレイヤー（途中でやめると経験値を消費する）。保存はしない */
     @Nullable
     private java.util.UUID grinder;
@@ -418,6 +419,7 @@ public class ForgeData {
         folds = 0;
         foldHitScore = 0;
         shiden = false;
+        meishi = false;
         reheatTicks = 0;
         workHeat = AMBIENT;
         phase = blueprint() == null ? Phase.NONE : Phase.PLACING;
@@ -435,6 +437,7 @@ public class ForgeData {
             carbon = Smithing.averageCarbon(bp, inv, SLOT_GRID);
             impurity = Smithing.averageImpurity(bp, inv, SLOT_GRID);
             shiden = Smithing.anyShiden(bp, inv, SLOT_GRID);
+            meishi = Smithing.anyMeishi(bp, inv, SLOT_GRID);
         }
         if (bp.fold() && folds >= Smithing.MAX_FOLDS) return;
 
@@ -508,7 +511,7 @@ public class ForgeData {
         if (bp == null || !bp.fold() || folds < 1 || hits % Smithing.HITS_PER_FOLD != 0) return;
         if (phase != Phase.HAMMERING && phase != Phase.HEATING) return;
         ItemStack result = bp.resultStack();
-        Smithing.folded(result, bp, carbon, impurity, folds, quality(), shiden,
+        Smithing.folded(result, bp, carbon, impurity, folds, quality(), shiden, meishi,
                 Smithing.find(inv, SLOT_GRID, ModItems.BROKEN_KATANA.get()));
         if (!canOutput(result)) { outputFull(player); return; }
         output(bp, result);
@@ -609,6 +612,7 @@ public class ForgeData {
         tag.putInt("Folds", folds);
         tag.putFloat("FoldHitScore", foldHitScore);
         tag.putBoolean("Shiden", shiden);
+        tag.putBoolean("Meishi", meishi);
         ListTag known = new ListTag();
         for (int i = 0; i < Blueprints.ALL.size(); i++) {
             if ((library & (1 << i)) != 0) known.add(StringTag.valueOf(Blueprints.ALL.get(i).id()));
@@ -647,6 +651,7 @@ public class ForgeData {
         d.folds = tag.getInt("Folds");
         d.foldHitScore = tag.getFloat("FoldHitScore");
         d.shiden = tag.getBoolean("Shiden");
+        d.meishi = tag.getBoolean("Meishi");
         for (Tag t : tag.getList("Library", Tag.TAG_STRING)) {
             Blueprints.Blueprint b = Blueprints.byId(t.getAsString());
             if (b != null) d.library |= 1 << Blueprints.indexOf(b);

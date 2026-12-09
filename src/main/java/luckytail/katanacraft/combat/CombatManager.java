@@ -49,10 +49,13 @@ public final class CombatManager {
     private static final int BUFFER_TICKS = 6;
     /** 1・2段目の後、次段へ繋げられる猶予 */
     private static final int COMBO_WINDOW = 12;
-    /** 抜いたまま終わるモーションの後、納刀するまで (ticks)。次段の受付より少し長く */
-    private static final int SHEATHE_DELAY = COMBO_WINDOW + 2;
-    /** ガードを離してから納刀するまで (ticks) */
-    private static final int SHEATHE_AFTER_GUARD = 8;
+    /**
+     * 何も入力しないまま、この tick 数たったら納刀する（3秒）。
+     * 攻撃・ガードなど入力があるたびに数え直す（パリィのたびに納刀しないように）
+     */
+    public static final int SHEATHE_IDLE = 60;
+    private static final int SHEATHE_DELAY = SHEATHE_IDLE;
+    private static final int SHEATHE_AFTER_GUARD = SHEATHE_IDLE;
     private static final DustParticleOptions EMPOWER_DUST = new DustParticleOptions(new Vector3f(0.75F, 0.5F, 1.0F), 0.9F);
 
     // ---- 奥義のゲージ ----
@@ -65,7 +68,7 @@ public final class CombatManager {
     /** 奥義（刻断ち・迅雷降臨のどれか）を装備した紫電を持っているか */
     public static boolean ultEquipped(ServerPlayer p) {
         ItemStack s = p.getMainHandItem();
-        return s.getItem() instanceof ShidenItem && KatanaSoul.hasUlt(s);
+        return s.getItem() instanceof luckytail.katanacraft.item.KatanaItem && KatanaSoul.hasUlt(s);
     }
 
     public static void addUltGauge(ServerPlayer p, float amount) {
@@ -94,7 +97,7 @@ public final class CombatManager {
     /** そのボタンで放つ奥義の番号（-1 で無し） */
     private static int ultIndex(ServerPlayer p, int button) {
         ItemStack st = p.getMainHandItem();
-        if (!(st.getItem() instanceof ShidenItem)) return -1;
+        if (!(st.getItem() instanceof luckytail.katanacraft.item.KatanaItem)) return -1;
         KatanaTechnique t = KatanaSoul.ultFor(st, button);
         return t != null ? t.ordinal() : -1;
     }

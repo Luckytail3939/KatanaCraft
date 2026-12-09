@@ -52,11 +52,11 @@ public final class ClientDrawState {
     /** 納刀アニメーション開始から、刀身が鞘に収まる（手→腰に切り替える）までの tick */
     private static final int SHEATHE_IN_TICKS = 5;
     /** 抜いたまま終わるモーションの後、サーバーから納刀通知が来なかった場合の保険 (ticks) */
-    private static final int DRAWN_SAFETY = 30;
+    private static final int DRAWN_SAFETY = luckytail.katanacraft.combat.CombatManager.SHEATHE_IDLE + 20;
     /** 他プレイヤーの弾き・ガードの瞬間に刀を見せる時間 (ticks) */
     private static final int REACTION_DRAW = 10;
     /** 自分がガードを離してから納刀通知が来るまでの保険 (ticks) */
-    private static final int GUARD_LINGER = 16;
+    private static final int GUARD_LINGER = luckytail.katanacraft.combat.CombatManager.SHEATHE_IDLE + 10;
 
     private static final class Entry {
         long from;

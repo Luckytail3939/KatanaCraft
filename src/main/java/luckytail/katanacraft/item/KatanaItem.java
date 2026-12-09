@@ -65,6 +65,18 @@ public abstract class KatanaItem extends SwordItem {
      * 腰に差したとき描くモデル: assets/<namespace>/models/item/<刀のID>_sheathed_3d.json
      * （例: katanacraft:item/shiden_sheathed_3d）。新しい刀もこの名前でモデルを置けば帯刀される。
      */
+    /** 一人称ビューモデル用: 抜いた刀の3Dモデル */
+    public ResourceLocation getDrawnModelLocation() {
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(this);
+        return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_drawn_3d");
+    }
+
+    /** 一人称ビューモデル用: 鞘だけの3Dモデル */
+    public ResourceLocation getSheathModelLocation() {
+        ResourceLocation id = ForgeRegistries.ITEMS.getKey(this);
+        return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_sheath_3d");
+    }
+
     public ResourceLocation getHipModelLocation() {
         ResourceLocation id = ForgeRegistries.ITEMS.getKey(this);
         return ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_sheathed_3d");

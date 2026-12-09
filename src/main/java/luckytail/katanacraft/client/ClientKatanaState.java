@@ -50,9 +50,27 @@ public final class ClientKatanaState {
     public static long selectTime = -1000;
 
     /** 手に持つ紫電に装備している、シフトで溜めて放つ技（並び順 = 八芒星の星） */
+    /** 神格中か（神格剤を打った） */
+    public static boolean divine() {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        return p != null && p.hasEffect(luckytail.katanacraft.registry.ModEffects.DIVINITY.get());
+    }
+
+    /** 神格中に、この刀で神刻断ちを撃つ資格があるか（刻断ちを会得している） */
+    public static boolean divineCapable() {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        if (p == null || !divine()) return false;
+        net.minecraft.world.item.ItemStack st = p.getMainHandItem();
+        return st.getItem() instanceof luckytail.katanacraft.item.KatanaItem
+                && luckytail.katanacraft.soul.KatanaSoul.learned(st, luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU);
+    }
+
     public static java.util.List<luckytail.katanacraft.soul.KatanaTechnique> ultSlots() {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
-        if (p == null || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.ShidenItem)) return java.util.List.of();
+        if (p == null || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem)) return java.util.List.of();
+        // 神格中: この技しか撃てない
+        if (divineCapable()) return java.util.List.of(luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU);
+        if (divine()) return java.util.List.of();
         net.minecraft.world.item.ItemStack st = p.getMainHandItem();
         java.util.List<luckytail.katanacraft.soul.KatanaTechnique> out = new java.util.ArrayList<>();
         for (luckytail.katanacraft.soul.KatanaTechnique t : luckytail.katanacraft.soul.KatanaSoul.equipped(st)) {
@@ -80,6 +98,11 @@ public final class ClientKatanaState {
 
     /** その奥義を今放てるか */
     public static boolean techReady(@javax.annotation.Nullable luckytail.katanacraft.soul.KatanaTechnique t) {
+        if (t == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU) {
+            net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+            return p != null && divineCapable() && !ultBusy && !jinrai && ultGauge >= 0.999F
+                    && luckytail.katanacraft.soul.KatanaSoul.points(p.getMainHandItem()) >= luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL;
+        }
         return t != null && ultEquipped && !ultBusy && !jinrai && ultStars >= t.starCost && ultGauge >= 0.999F
                 && (t != luckytail.katanacraft.soul.KatanaTechnique.CHIKURAI || ultStars < luckytail.katanacraft.soul.KatanaSoul.MAX_STARS);
     }

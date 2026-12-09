@@ -87,7 +87,7 @@ public final class RaikyoManager {
         CombatState s = CombatManager.get(p);
         return p.isAlive() && !p.isSpectator() && !isActive(p) && !UltimateManager.isBusy(p)
                 && !JinraiManager.isActive(p) && !ChikuraiManager.isActive(p)
-                && st.getItem() instanceof ShidenItem && KatanaSoul.isActive(st, KatanaTechnique.RAIKYO)
+                && st.getItem() instanceof luckytail.katanacraft.item.KatanaItem && KatanaSoul.isActive(st, KatanaTechnique.RAIKYO)
                 && KatanaSoul.stars(st) >= KatanaTechnique.RAIKYO.starCost
                 && s.ultGauge >= CombatManager.ULT_GAUGE_MAX
                 && !p.hasEffect(ModEffects.GUARD_BREAK.get());
@@ -131,7 +131,7 @@ public final class RaikyoManager {
         tickFlurries(p);
         Active a = ACTIVE.get(p.getUUID());
         if (a == null) return;
-        if (!p.isAlive() || !(p.getMainHandItem().getItem() instanceof ShidenItem) || UltimateManager.isBusy(p)
+        if (!p.isAlive() || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem) || UltimateManager.isBusy(p)
                 || ++a.ticks >= MAX_TICKS || a.counters >= MAX_COUNTERS) {
             end(p);
             return;

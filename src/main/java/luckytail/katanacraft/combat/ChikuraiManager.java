@@ -95,7 +95,7 @@ public final class ChikuraiManager {
         ItemStack st = p.getMainHandItem();
         CombatState s = CombatManager.get(p);
         return p.isAlive() && !p.isSpectator() && !isActive(p) && !UltimateManager.isBusy(p) && !JinraiManager.isActive(p) && !RaikyoManager.isActive(p)
-                && st.getItem() instanceof ShidenItem && KatanaSoul.isActive(st, KatanaTechnique.CHIKURAI)
+                && st.getItem() instanceof luckytail.katanacraft.item.KatanaItem && KatanaSoul.isActive(st, KatanaTechnique.CHIKURAI)
                 && KatanaSoul.stars(st) < KatanaSoul.MAX_STARS
                 && s.ultGauge >= CombatManager.ULT_GAUGE_MAX
                 && !p.hasEffect(ModEffects.GUARD_BREAK.get());
@@ -136,7 +136,7 @@ public final class ChikuraiManager {
         Active a = ACTIVE.get(p.getUUID());
         if (a == null) return;
         ItemStack st = p.getMainHandItem();
-        if (!p.isAlive() || !(st.getItem() instanceof ShidenItem) || UltimateManager.isBusy(p)) {
+        if (!p.isAlive() || !(st.getItem() instanceof luckytail.katanacraft.item.KatanaItem) || UltimateManager.isBusy(p)) {
             end(p);
             return;
         }

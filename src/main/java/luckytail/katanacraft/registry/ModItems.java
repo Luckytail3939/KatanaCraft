@@ -32,6 +32,23 @@ public class ModItems {
     public static final RegistryObject<Item> UCHIGATANA = ITEMS.register("uchigatana",
             () -> new UchigatanaItem(Tiers.IRON, 4, -2.2F, new Item.Properties().rarity(Rarity.UNCOMMON)));
 
+    /** 冥糸: 冥蜘蛛の糸を織り込んだ鋼で鍛えた刀。生まれつき「魂縛り」の特性を持つ */
+    public static final RegistryObject<Item> MEISHI = ITEMS.register("meishi",
+            () -> new luckytail.katanacraft.item.MeishiItem(Tiers.DIAMOND, 4, -2.2F, new Item.Properties().rarity(Rarity.RARE)));
+    /** メメント・クリスタル（結晶のかけら）。神格剤の材料 */
+    public static final RegistryObject<Item> MEMENTO_CRYSTAL = ITEMS.register("memento_crystal",
+            () -> new TooltipItem(new Item.Properties().rarity(Rarity.EPIC), "tooltip.katanacraft.memento_crystal"));
+    /** 神格剤: 自分に打つと神格になる（60秒）。神格中だけ、刻断ちの上位の奥義が発現する */
+    public static final RegistryObject<Item> DIVINITY_SERUM = ITEMS.register("divinity_serum",
+            () -> new luckytail.katanacraft.item.DivinitySerumItem(new Item.Properties().rarity(Rarity.EPIC).stacksTo(4)));
+
+    /** 冥蜘蛛の糸（今は洞窟グモがまれに落とす。のちに蜘蛛の主から） */
+    public static final RegistryObject<Item> MEISHI_SILK = ITEMS.register("meishi_silk",
+            () -> new TooltipItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.meishi_silk"));
+    /** 冥糸の玉鋼 */
+    public static final RegistryObject<Item> MEISHI_TAMAHAGANE = ITEMS.register("meishi_tamahagane",
+            () -> new SteelItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.meishi_tamahagane", false));
+
     // ---- 鍛冶 ----
     /** 鍛冶槌: 鍛冶場のブロックを右クリックすると鍛冶の画面が開く */
     public static final RegistryObject<Item> FORGE_HAMMER = ITEMS.register("forge_hammer",

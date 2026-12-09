@@ -154,7 +154,7 @@ public final class UltimateManager {
     }
 
     public static boolean isBusy(Entity e) {
-        return isFrozen(e) || isCasting(e) || GokuManager.isActive(e) || RaieiManager.isActive(e);
+        return isFrozen(e) || isCasting(e) || GokuManager.isActive(e) || RaieiManager.isActive(e) || ShinkokuManager.isActive(e);
     }
 
     // ------------------------------------------------------------------ 発動
@@ -163,7 +163,7 @@ public final class UltimateManager {
         ItemStack stack = p.getMainHandItem();
         CombatState s = CombatManager.get(p);
         return p.isAlive() && !p.isSpectator() && !isBusy(p)
-                && stack.getItem() instanceof ShidenItem && KatanaSoul.isActive(stack, luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI)
+                && stack.getItem() instanceof luckytail.katanacraft.item.KatanaItem && KatanaSoul.isActive(stack, luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI)
                 && !JinraiManager.isActive(p) && !ChikuraiManager.isActive(p) && !RaikyoManager.isActive(p)
                 && KatanaSoul.stars(stack) >= KatanaSoul.MAX_STARS
                 && s.ultGauge >= CombatManager.ULT_GAUGE_MAX

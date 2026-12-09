@@ -26,6 +26,16 @@ public final class ModSounds {
     /** 技名が斬り口で斬られる音（一番鋭いところが鳴り始めから約0.45秒後） */
     public static final RegistryObject<SoundEvent> TITLE_CUT = register("ult.title_cut");
 
+    /** 神刻断ち: 天から大地まで断ち割る一太刀（刃鳴り・巨大な風切り・空間が裂ける音） */
+    public static final RegistryObject<SoundEvent> GIANT_SLASH = register("ult.giant_slash");
+    /** 神刻断ち: 光の門が開く音（きらめき）・門から撃ち出す音 */
+    public static final RegistryObject<SoundEvent> GATE_OPEN = register("ult.gate_open");
+    public static final RegistryObject<SoundEvent> GATE_FIRE = register("ult.gate_fire");
+    /** 神刻断ちの分身の一太刀（風切り＋刃の鳴り） */
+    public static final RegistryObject<SoundEvent> CLONE_SLASH = register("ult.clone_slash");
+    /** 神刻断ちの大爆発の後の耳鳴り（キーン） */
+    public static final RegistryObject<SoundEvent> STUN_RING = register("ult.stun_ring");
+
     /** 紫電・迅雷降臨の発動（パンチ寸止め） */
     public static final RegistryObject<SoundEvent> JINRAI_START = register("jinrai.start");
     /** 紫電・迅雷降臨の終わり（スローモーション終了） */

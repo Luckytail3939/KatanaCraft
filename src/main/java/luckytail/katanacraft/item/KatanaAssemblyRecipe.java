@@ -50,9 +50,10 @@ public class KatanaAssemblyRecipe extends CustomRecipe {
     public ItemStack assemble(CraftingContainer inv, RegistryAccess access) {
         Parts p = scan(inv);
         if (!p.valid()) return ItemStack.EMPTY;
-        boolean shiden = SteelData.isShiden(p.blade());
-        ItemStack out = new ItemStack(shiden ? ModItems.SHIDEN.get() : ModItems.UCHIGATANA.get());
-        KatanaStats.compute(out, p.blade(), p.tsuba(), shiden ? KatanaStats.SHIDEN : KatanaStats.UCHIGATANA);
+        boolean meishi = SteelData.isMeishi(p.blade());
+        boolean shiden = !meishi && SteelData.isShiden(p.blade());
+        ItemStack out = new ItemStack(meishi ? ModItems.MEISHI.get() : shiden ? ModItems.SHIDEN.get() : ModItems.UCHIGATANA.get());
+        KatanaStats.compute(out, p.blade(), p.tsuba(), meishi ? KatanaStats.MEISHI : shiden ? KatanaStats.SHIDEN : KatanaStats.UCHIGATANA);
         return out;
     }
 

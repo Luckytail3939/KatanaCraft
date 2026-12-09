@@ -32,12 +32,14 @@ public final class UltHud {
     private UltHud() {}
 
     private static final int PURPLE = 0x9B4DFF, VIOLET = 0xC9A2FF, WHITE = 0xFFFFFF, STAR = 0xFFE680, DIM = 0x3A2C4A;
+    private static final int GOLD = 0xFFC44D, GOLD_PALE = 0xFFF1C2;
 
     public static final IGuiOverlay GAUGE = (gui, g, partialTick, width, height) -> {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
-        if (p == null || mc.options.hideGui || !ClientKatanaState.ultEquipped
-                || !(p.getMainHandItem().getItem() instanceof ShidenItem) || !gui.shouldDrawSurvivalElements()) return;
+        boolean divine = ClientKatanaState.divine();
+        if (p == null || mc.options.hideGui || (!ClientKatanaState.ultEquipped && !divine)
+                || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem) || !gui.shouldDrawSurvivalElements()) return;
         float cx = width / 2F + 91 + 26, cy = height - 21;
         float R = 17;
         float t = ClientKatanaState.clientTicks + partialTick;
@@ -111,6 +113,30 @@ public final class UltHud {
         if (full) {
             ring(b, m, cx, cy, R - 0.5F, R + 1.5F, 0F, 1F, PURPLE, 0.25F + 0.1F * Mth.sin(t * 0.3F));
         }
+        // 神格: 金の時計の輪が幾重にも回る豪華な魔法陣
+        if (divine) {
+            float pulse = 0.75F + 0.25F * Mth.sin(t * 0.25F);
+            ring(b, m, cx, cy, R + 2.0F, R + 3.2F, 0F, 1F, GOLD, 0.9F * pulse);
+            ring(b, m, cx, cy, R + 5.5F, R + 6.0F, 0F, 1F, GOLD_PALE, 0.7F);
+            ring(b, m, cx, cy, R + 9.0F, R + 9.6F, 0F, 1F, GOLD, 0.45F * pulse);
+            // 時計の目盛り（外へ回る）
+            for (int k = 0; k < 24; k++) {
+                float a = k / 24F * Mth.TWO_PI + t * 0.02F;
+                float r0 = R + 3.6F, r1 = R + (k % 2 == 0 ? 5.3F : 4.6F);
+                line(b, m, cx + Mth.cos(a) * r0, cy + Mth.sin(a) * r0, cx + Mth.cos(a) * r1, cy + Mth.sin(a) * r1, 0.7F, GOLD_PALE, 0.9F);
+            }
+            // 刻印（内へ回る）
+            for (int k = 0; k < 12; k++) {
+                float a = k / 12F * Mth.TWO_PI - t * 0.035F;
+                float rr = R + 7.6F;
+                diamond(b, m, cx + Mth.cos(a) * rr, cy + Mth.sin(a) * rr, 1.1F, GOLD, 0.85F);
+            }
+            // 長針・短針
+            float hand = t * 0.06F;
+            line(b, m, cx, cy, cx + Mth.cos(hand) * (R + 8.5F), cy + Mth.sin(hand) * (R + 8.5F), 0.9F, GOLD_PALE, 0.55F);
+            line(b, m, cx, cy, cx + Mth.cos(hand * 0.1F - 1.2F) * (R + 4.5F), cy + Mth.sin(hand * 0.1F - 1.2F) * (R + 4.5F), 1.2F, GOLD, 0.55F);
+            ring(b, m, cx, cy, R - 3.5F, R, 0F, 1F, GOLD, 0.75F);
+        }
         // 溜め: 円全体が光る
         if (charge > 0) {
             disk(b, m, cx, cy, R, WHITE, 0.18F * charge);
@@ -159,6 +185,9 @@ public final class UltHud {
         // 案内
         Component hint = null;
         if (ClientKatanaState.jinrai) hint = Component.translatable("gui.katanacraft.ult.jinrai_cancel");
+        else if (divine && !ClientKatanaState.divineCapable()) hint = Component.translatable("gui.katanacraft.ult.divine_no_toki");
+        else if (divine && luckytail.katanacraft.soul.KatanaSoul.points(p.getMainHandItem()) < luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL)
+            hint = Component.translatable("gui.katanacraft.ult.divine_no_soul", luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL);
         else if (charge >= 1F) hint = Component.translatable("gui.katanacraft.ult.release");
         else if (ready) hint = Component.translatable("gui.katanacraft.ult.charge");
         else if (choosing && slots.size() > 1) hint = Component.translatable("gui.katanacraft.ult.select");

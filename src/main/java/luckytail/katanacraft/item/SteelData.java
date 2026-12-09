@@ -42,6 +42,11 @@ public final class SteelData {
         return t.contains(key) ? t.getInt(key) : fallback;
     }
 
+    /** 冥糸の素材か（冥蜘蛛の糸を混ぜた玉鋼から） */
+    public static boolean isMeishi(ItemStack stack) {
+        return get(stack).getBoolean("Meishi");
+    }
+
     public static boolean isShiden(ItemStack stack) {
         return get(stack).getBoolean("Shiden");
     }

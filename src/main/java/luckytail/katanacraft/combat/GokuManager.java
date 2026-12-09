@@ -89,7 +89,7 @@ public final class GokuManager {
         CombatState s = CombatManager.get(p);
         return p.isAlive() && !p.isSpectator() && !UltimateManager.isBusy(p)
                 && !JinraiManager.isActive(p) && !ChikuraiManager.isActive(p) && !RaikyoManager.isActive(p)
-                && st.getItem() instanceof ShidenItem && KatanaSoul.isActive(st, KatanaTechnique.GOKUJIRAISOU)
+                && st.getItem() instanceof luckytail.katanacraft.item.KatanaItem && KatanaSoul.isActive(st, KatanaTechnique.GOKUJIRAISOU)
                 && KatanaSoul.stars(st) >= KatanaTechnique.GOKUJIRAISOU.starCost
                 && s.ultGauge >= CombatManager.ULT_GAUGE_MAX
                 && !p.hasEffect(ModEffects.GUARD_BREAK.get());

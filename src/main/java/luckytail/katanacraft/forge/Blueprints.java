@@ -96,7 +96,7 @@ public final class Blueprints {
     }
 
     private static final List<Supplier<Item>> IRON = any(() -> Items.IRON_INGOT);
-    private static final List<Supplier<Item>> TAMA = any(ModItems.TAMAHAGANE::get, ModItems.SHIDEN_TAMAHAGANE::get);
+    private static final List<Supplier<Item>> TAMA = any(ModItems.TAMAHAGANE::get, ModItems.SHIDEN_TAMAHAGANE::get, ModItems.MEISHI_TAMAHAGANE::get);
 
     // ---- 部品 ----
     public static final Blueprint IRON_ROD = new Blueprint("iron_rod", Kind.FORGE, ModItems.IRON_ROD, 1,
@@ -115,6 +115,11 @@ public final class Blueprints {
     public static final Blueprint SHIDEN_TAMAHAGANE = new Blueprint("shiden_tamahagane", Kind.SMELT, ModItems.SHIDEN_TAMAHAGANE, 1,
             new String[] {"SSS", "CRC", "SSS"}, Map.of('S', any(ModItems.IRON_SAND::get), 'C', any(() -> Items.CHARCOAL), 'R', any(ModItems.RAIJU_CORE::get)),
             1400, 1470, 1550, 0, 400, false, true, new float[0][]);
+
+    /** 冥糸の玉鋼: 冥蜘蛛の糸を砂鉄に混ぜて溶かす。糸が焼け切れないよう、やや低めの温度を長く保つ */
+    public static final Blueprint MEISHI_TAMAHAGANE = new Blueprint("meishi_tamahagane", Kind.SMELT, ModItems.MEISHI_TAMAHAGANE, 1,
+            new String[] {"SMS", "CMC", "SMS"}, Map.of('S', any(ModItems.IRON_SAND::get), 'C', any(() -> Items.CHARCOAL), 'M', any(ModItems.MEISHI_SILK::get)),
+            1350, 1400, 1480, 0, 400, false, true, new float[0][]);
 
     // ---- 刀の鍛錬 ----
     /** 皮鉄: 玉鋼2つを折り返す。高炭素なので鍛接は低め 1200〜1300℃。目安10〜15回で炭素0.6〜0.7% */
@@ -170,7 +175,7 @@ public final class Blueprints {
             1150, 1200, 1300, 0, 0, false, true, circle(8, 8, 4F, 6));
 
     public static final List<Blueprint> ALL = List.of(IRON_ROD, COPPER_WIRE, TAMAHAGANE, SHIDEN_TAMAHAGANE,
-            KAWAGANE, SHINGANE, KOBUSE, SUNOBE, TSUCHIOKI, YAKIIRE, ARATOGI, TSUBA, REFORGE);
+            KAWAGANE, SHINGANE, KOBUSE, SUNOBE, TSUCHIOKI, YAKIIRE, ARATOGI, TSUBA, REFORGE, MEISHI_TAMAHAGANE);
 
     @Nullable
     public static Blueprint get(int index) {

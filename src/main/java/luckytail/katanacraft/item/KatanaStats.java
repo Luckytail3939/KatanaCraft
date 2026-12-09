@@ -29,6 +29,7 @@ public final class KatanaStats {
 
     public static final Base UCHIGATANA = new Base(7.0F, 1000);
     public static final Base SHIDEN = new Base(8.5F, 1500);
+    public static final Base MEISHI = new Base(8.0F, 1300);
 
     public static boolean has(ItemStack stack) {
         return stack.getTag() != null && stack.getTag().contains(TAG);

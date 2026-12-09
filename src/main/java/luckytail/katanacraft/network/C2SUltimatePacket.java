@@ -53,10 +53,16 @@ public class C2SUltimatePacket {
         ServerPlayer sp = ctx.get().getSender();
         if (sp == null) return;
         ItemStack st = sp.getMainHandItem();
-        if (!(st.getItem() instanceof ShidenItem)) return;
+        if (!(st.getItem() instanceof luckytail.katanacraft.item.KatanaItem)) return;
         KatanaTechnique[] all = KatanaTechnique.values();
         if (tech < 0 || tech >= all.length) return;
         KatanaTechnique t = all[tech];
+        // 神格中は神刻断ちしか撃てない（神刻断ちは装備しなくても、刻断ちを会得していれば出る）
+        if (t == KatanaTechnique.SHINKOKU) {
+            luckytail.katanacraft.combat.ShinkokuManager.tryStart(sp, targetId);
+            return;
+        }
+        if (sp.hasEffect(luckytail.katanacraft.registry.ModEffects.DIVINITY.get())) return;
         if (!t.isUltimate() || !KatanaSoul.isActive(st, t)) return;
         if (t == KatanaTechnique.TOKITACHI) UltimateManager.tryStart(sp, targetId);
         else if (t == KatanaTechnique.JINRAI) JinraiManager.tryStart(sp);
@@ -64,5 +70,6 @@ public class C2SUltimatePacket {
         else if (t == KatanaTechnique.RAIKYO) luckytail.katanacraft.combat.RaikyoManager.tryStart(sp);
         else if (t == KatanaTechnique.GOKUJIRAISOU) luckytail.katanacraft.combat.GokuManager.tryStart(sp, locks);
         else if (t == KatanaTechnique.RAIEI) luckytail.katanacraft.combat.RaieiManager.tryStart(sp, locks);
+        else if (t == KatanaTechnique.JOROGUMO) luckytail.katanacraft.combat.JorogumoManager.tryStart(sp);
     }
 }

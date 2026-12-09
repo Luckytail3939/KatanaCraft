@@ -84,6 +84,16 @@ public class ModBlocks {
                     .strength(1.0F).sound(SoundType.COPPER).noOcclusion()
                     .lightLevel(s -> s.getValue(MagnetCoreBlock.CHARGED) ? 6 : 0)));
 
+    /** メメント・クリスタル: ディープダークの奥、スカルクの上にごくまれに生える結晶 */
+    public static final RegistryObject<Block> MEMENTO_CRYSTAL_CLUSTER = register("memento_crystal_cluster",
+            () -> new net.minecraft.world.level.block.AmethystClusterBlock(7, 3,
+                    net.minecraft.world.level.block.state.BlockBehaviour.Properties.of()
+                            .mapColor(net.minecraft.world.level.material.MapColor.COLOR_LIGHT_BLUE)
+                            .noOcclusion().randomTicks().strength(4.0F)
+                            .sound(net.minecraft.world.level.block.SoundType.AMETHYST_CLUSTER)
+                            .lightLevel(s -> 11).requiresCorrectToolForDrops()
+                            .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+
     private static <T extends Block> RegistryObject<T> register(String name, Supplier<T> block) {
         RegistryObject<T> obj = BLOCKS.register(name, block);
         ModItems.ITEMS.register(name, () -> new BlockItem(obj.get(), new Item.Properties()));

@@ -46,7 +46,7 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         renderTooltip(g, mouseX, mouseY);
         int row = rowAt(mouseX, mouseY);
-        KatanaTechnique[] all = KatanaTechnique.values();
+        KatanaTechnique[] all = KatanaTechnique.listedValues();
         if (bindAt(mouseX, mouseY) >= 0) {
             g.renderTooltip(font, font.split(Component.translatable("gui.katanacraft.waza.bind_hint"), 200), mouseX, mouseY);
         } else if (row >= 0 && row < all.length) {
@@ -89,7 +89,7 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         }
 
         // 技の一覧
-        KatanaTechnique[] all = KatanaTechnique.values();
+        KatanaTechnique[] all = KatanaTechnique.listedValues();
         int hover = rowAt(mouseX, mouseY);
         scroll = Mth.clamp(scroll, 0, Math.max(0, all.length - VISIBLE));
         if (all.length > VISIBLE) {
@@ -100,8 +100,8 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         for (int i = scroll; i < Math.min(all.length, scroll + VISIBLE); i++) {
             KatanaTechnique t = all[i];
             int rx = x + LIST_X, ry = y + LIST_Y + (i - scroll) * (ROW_H + 2);
-            boolean allowed = has && t.allowedOn(k.getItem());
             boolean learned = has && KatanaSoul.learned(k, t);
+            boolean allowed = has && (learned || (t.allowedOn(k) && t.lineageOk(KatanaSoul.get(k))));
             boolean on = learned && KatanaSoul.equipped(k).contains(t);
             int bg = on ? 0xFF4A2F66 : learned ? (hover == i ? 0xFF3C2C4C : 0xFF30243C) : 0xFF1E1826;
             g.fill(rx, ry, rx + LIST_W, ry + ROW_H, on ? C_GOLD : 0xFF0E0A12);
@@ -113,7 +113,12 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
             Component sub;
             int subColor = C_DIM;
             if (!has) sub = Component.translatable("gui.katanacraft.waza.need", t.level);
-            else if (!allowed) { sub = Component.translatable("gui.katanacraft.waza.shiden_only"); subColor = 0xFFE0563B; }
+            else if (!allowed) {
+                sub = t.trait != null && !t.allowedOn(k) ? Component.translatable("gui.katanacraft.waza.need_trait", t.trait.displayName())
+                        : t.lineage != null ? Component.translatable("gui.katanacraft.waza.need_lineage", t.lineageName())
+                        : Component.translatable("gui.katanacraft.waza.shiden_only");
+                subColor = 0xFFE0563B;
+            }
             else if (!learned) sub = Component.translatable("gui.katanacraft.waza.need", t.level);
             else if (on) { sub = Component.translatable("gui.katanacraft.waza.equipped"); subColor = C_GOLD; }
             else sub = Component.translatable("gui.katanacraft.waza.click");
@@ -160,14 +165,14 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         int i = (int) (ry / (ROW_H + 2));
         if (i >= VISIBLE || ry - i * (ROW_H + 2) >= ROW_H) return -1;
         i += scroll;
-        return i < KatanaTechnique.values().length ? i : -1;
+        return i < KatanaTechnique.listedValues().length ? i : -1;
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
         double rx = mx - leftPos - LIST_X, ry = my - topPos - LIST_Y;
         if (rx >= 0 && rx < LIST_W + 10 && ry >= 0 && ry < VISIBLE * (ROW_H + 2)) {
-            scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, Math.max(0, KatanaTechnique.values().length - VISIBLE));
+            scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, Math.max(0, KatanaTechnique.listedValues().length - VISIBLE));
             return true;
         }
         return super.mouseScrolled(mx, my, delta);
