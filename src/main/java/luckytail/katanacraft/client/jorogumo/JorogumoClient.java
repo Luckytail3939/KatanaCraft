@@ -119,6 +119,7 @@ public final class JorogumoClient {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || WEBS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

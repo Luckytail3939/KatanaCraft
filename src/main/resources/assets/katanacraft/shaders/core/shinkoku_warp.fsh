@@ -12,6 +12,8 @@ uniform vec2 A;
 uniform vec2 B;
 uniform float Band;
 uniform float Ripple;
+uniform sampler2D Sampler1; // 門のまわりのずらし量
+uniform float DispOn;
 
 in vec2 texCoord;
 out vec4 fragColor;
@@ -22,6 +24,12 @@ vec2 toUv(vec2 s) {
 
 void main() {
     vec2 p = vec2(texCoord.x * Aspect, texCoord.y);
+
+    // 門のまわりの空間のゆがみ
+    if (DispOn > 0.5) {
+        vec2 dd = (texture(Sampler1, texCoord).rg - 0.5) * 2.0 * 0.035;
+        p += vec2(dd.x * Aspect, dd.y);
+    }
 
     // 亀裂のまわりの空間が波打つ（陽炎のように、縁から外へ広がる波）
     if (Ripple > 0.001) {

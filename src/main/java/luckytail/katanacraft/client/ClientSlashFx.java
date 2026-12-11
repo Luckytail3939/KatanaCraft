@@ -95,11 +95,11 @@ public final class ClientSlashFx {
         }
     }
 
-    /** 燕返し: 縦・右上から・左上からの三本がほぼ同時に走る */
+    /** 燕返し: 縦・右上から・左上からの三本が同時に走る */
     private static void tsubame(Player player, float tick) {
         add(player, tick, 270, 1.7F, 0.3F, 120, 10, 2.0F);
-        add(player, tick + 0.6F, 210, 1.75F, 0.3F, 120, TILT, 2.0F);
-        add(player, tick + 1.2F, 330, 1.75F, 0.3F, 120, TILT, 2.0F);
+        add(player, tick, 210, 1.75F, 0.3F, 120, TILT, 2.0F);
+        add(player, tick, 330, 1.75F, 0.3F, 120, TILT, 2.0F);
     }
 
     /**
@@ -128,6 +128,7 @@ public final class ClientSlashFx {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || SLASHES.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -138,7 +139,8 @@ public final class ClientSlashFx {
         Vec3 camPos = cam.getPosition();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+        // 奥行きを書かない加算の光（影 MOD で、通った所の影が消えたり水が透けたりしないように）
+        VertexConsumer vc = buffers.getBuffer(luckytail.katanacraft.client.ult.FxTypes.GLOW);
 
         pose.pushPose();
         pose.translate(-camPos.x, -camPos.y, -camPos.z);
@@ -163,7 +165,7 @@ public final class ClientSlashFx {
             drawSlash(vc, m, s, origin, age);
         }
         pose.popPose();
-        buffers.endBatch(RenderType.lightning());
+        buffers.endBatch(luckytail.katanacraft.client.ult.FxTypes.GLOW);
     }
 
     private static void drawSlash(VertexConsumer vc, Matrix4f m, Slash s, Vec3 c, float age) {

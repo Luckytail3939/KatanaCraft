@@ -52,13 +52,18 @@ public final class ShinkokuManager {
     private ShinkokuManager() {}
 
     /** 分身の一太刀・亀裂に触れた時・大爆発（中心）の威力 */
-    public static final float CLONE_HIT = 12F, RIFT_TOUCH = 4F, BLAST = 100F;
+    public static final float CLONE_HIT = 12F, RIFT_TOUCH = 8F, BLAST = 140F, PRESS_HIT = 16F, SLASH_HIT = 150F, SWEEP_HIT = 24F;
 
     private static final class Cast {
         final ServerPlayer p;
         final ShinkokuPlan plan;
         final Map<Integer, Vec3> frozen = new HashMap<>();
         final Map<Integer, Float> pending = new HashMap<>();
+        /** 持ち上げる敵: {はじめの位置, 固定する位置} */
+        final Map<Integer, Vec3[]> lift = new HashMap<>();
+        int lastT = -1;
+        /** 一人で遊んでいる時は本当の時刻も巻き戻す（影 MOD などにも確実に夜を見せるため）。元の時刻 */
+        long savedDay = Long.MIN_VALUE, targetDay;
         int t;
         Cast(ServerPlayer p, ShinkokuPlan plan) { this.p = p; this.plan = plan; }
     }
@@ -126,12 +131,18 @@ public final class ShinkokuManager {
             return;
         }
         c.t++;
-        int t = c.t;
         ShinkokuPlan plan = c.plan;
         ServerLevel sl = p.serverLevel();
-        // 本体はその場に
+        syncDayTime(c, sl);
+        // スローの間は台本の 1 tick が何 tick にも延びる（同じ時刻の出来事は一度だけ）
+        int t = (int) Math.floor(ShinkokuPlan.eff(c.t));
+        boolean fresh = t != c.lastT;
+        c.lastT = t;
+        // 本体はその場に（発動した位置へ戻す）
         p.setDeltaMovement(0, Math.min(0, p.getDeltaMovement().y), 0);
         p.hurtMarked = true;
+        double dx = p.getX() - plan.caster.x, dz = p.getZ() - plan.caster.z;
+        if (dx * dx + dz * dz > 0.01) p.teleportTo(plan.caster.x, p.getY(), plan.caster.z);
         // 止まっている者は動かない
         if (t < ShinkokuPlan.RESUME) {
             for (Map.Entry<Integer, Vec3> e : c.frozen.entrySet()) {
@@ -146,6 +157,7 @@ public final class ShinkokuManager {
                 pr.setNoGravity(true);
             }
         }
+        if (!fresh) return;
         // 分身の斬撃（止まった時の中なので、ダメージは時が動き出すまで貯まる）
         for (int i = 0; i < ShinkokuPlan.count(); i++) {
             if (t != plan.startT[i] + ShinkokuPlan.DASH / 2) continue;
@@ -164,6 +176,45 @@ public final class ShinkokuManager {
             sl.playSound(null, mid.x, mid.y, mid.z, SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 3.0F, 1.1F + (i % 4) * 0.1F);
             if (i % 2 == 0) sl.playSound(null, a.x, a.y, a.z, SoundEvents.LIGHTNING_BOLT_IMPACT, SoundSource.PLAYERS, 3.0F, 1.3F + (i % 4) * 0.1F);
             if (i % 6 == 0) sl.playSound(null, a.x, a.y, a.z, SoundEvents.LIGHTNING_BOLT_THUNDER, SoundSource.PLAYERS, 2.0F, 1.4F);
+        }
+        // 束ねた光で押さえつける: 範囲の敵を地面へ叩きつけ（止まった時の中なので、痛みは時が動き出してから届く）
+        // 金の雷の薙ぎ払い: どの雷も敵の所を通っていく
+        if (t == ShinkokuPlan.CHAIN_T - 2) {
+            Vec3 g = plan.center;
+            for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, new AABB(g, g).inflate(7, 12, 7), e -> foe(p, e))) {
+                c.pending.merge(le.getId(), SWEEP_HIT, Float::sum);
+            }
+        }
+        // 雷の鎖で縛る: 範囲の敵を鎖で宙へ吊り上げ、亀裂の通る所に固定する
+        if (t == ShinkokuPlan.PRESS_T + 1) {
+            Vec3 g = plan.center;
+            for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, new AABB(g, g).inflate(ShinkokuPlan.PRESS_R, 40, ShinkokuPlan.PRESS_R), e -> foe(p, e))) {
+                double px = le.getX() - g.x, pz = le.getZ() - g.z;
+                if (px * px + pz * pz > ShinkokuPlan.PRESS_R * ShinkokuPlan.PRESS_R) continue;
+                c.pending.merge(le.getId(), PRESS_HIT, Float::sum);
+                Vec3 from = c.frozen.getOrDefault(le.getId(), le.position());
+                if (!c.frozen.containsKey(le.getId())) {
+                    c.frozen.put(le.getId(), from);
+                    FROZEN.add(le.getId());
+                }
+                c.lift.put(le.getId(), new Vec3[] {from, plan.holdFor(from, le.getBbHeight())});
+            }
+        }
+        if (t >= ShinkokuPlan.LIFT_T && t <= ShinkokuPlan.LIFT_T + ShinkokuPlan.LIFT_LEN && !c.lift.isEmpty()) {
+            double u = (t - ShinkokuPlan.LIFT_T) / (double) ShinkokuPlan.LIFT_LEN;
+            u = u * u * (3 - 2 * u);
+            for (Map.Entry<Integer, Vec3[]> e : c.lift.entrySet()) {
+                Vec3[] ab = e.getValue();
+                c.frozen.put(e.getKey(), ab[0].add(ab[1].subtract(ab[0]).scale(u)));
+            }
+        }
+        // 天地を断ち割る一閃: 亀裂の線の上にいる者（宙に固定した敵）に確実に届く
+        if (t == ShinkokuPlan.SLASH + 3) {
+            Vec3 a = plan.riftA, b = plan.riftB;
+            for (LivingEntity le : sl.getEntitiesOfClass(LivingEntity.class, new AABB(plan.hold(), plan.hold()).inflate(ShinkokuPlan.RADIUS + 20, 60, ShinkokuPlan.RADIUS + 20), e -> foe(p, e))) {
+                if (segDist(le.position().add(0, le.getBbHeight() * 0.5, 0), a, b) > 8 + le.getBbWidth()) continue;
+                c.pending.merge(le.getId(), SLASH_HIT, Float::sum);
+            }
         }
         if (t == ShinkokuPlan.RISE) {
             sl.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 3.0F, 0.5F);
@@ -273,7 +324,41 @@ public final class ShinkokuManager {
     }
 
     /** 終わり: 刀が折れ、神格が切れる */
+    /** 空の時刻を昨日の夜まで巻き戻し、終わりに本来の時刻へ戻す（一人で遊んでいる時だけ。皆で遊ぶ時は見た目だけ） */
+    private static void syncDayTime(Cast c, ServerLevel sl) {
+        if (c.savedDay == Long.MIN_VALUE) {
+            if (!sl.getServer().isSingleplayer() || sl.getServer().getPlayerCount() > 1 || sl.dimensionType().hasFixedTime()) return;
+            long d = sl.getDayTime(), day = Math.floorDiv(d, 24000L);
+            long target = Math.floorMod(d, 24000L) >= 18000L ? day * 24000L + 18000L : (day - 1) * 24000L + 18000L;
+            if (d - target < 8000L) target -= 24000L;
+            c.savedDay = d - c.t + 1;
+            c.targetDay = target;
+        }
+        float te = ShinkokuPlan.eff(c.t);
+        boolean cycle = sl.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT);
+        double real = c.savedDay + (cycle ? c.t : 0);
+        double back = net.minecraft.util.Mth.clamp((te - (ShinkokuPlan.END - 14)) / 14F, 0F, 1F);
+        back = back * back * (3 - 2 * back);
+        double v = real + (c.targetDay - real) * ShinkokuPlan.rewind(te);
+        v = v + (real - v) * back;
+        long x = (long) Math.floor(v);
+        while (x < 0) x += 192000L; // 負の時刻は「昼夜が進まない」印になってしまう
+        sl.setDayTime(x);
+    }
+
+    private static void restoreDayTime(Cast c) {
+        if (c.savedDay == Long.MIN_VALUE) return;
+        ServerLevel sl = c.p.serverLevel();
+        boolean cycle = sl.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_DAYLIGHT);
+        sl.setDayTime(c.savedDay + (cycle ? c.t : 0));
+        c.savedDay = Long.MIN_VALUE;
+        // すぐに皆へ知らせる
+        sl.getServer().getPlayerList().broadcastAll(new net.minecraft.network.protocol.game.ClientboundSetTimePacket(
+                sl.getGameTime(), sl.getDayTime(), cycle), sl.dimension());
+    }
+
     private static void finish(Cast c, boolean complete) {
+        restoreDayTime(c);
         CASTS.remove(c.p.getUUID());
         for (int id : c.frozen.keySet()) FROZEN.remove(id);
         ServerPlayer p = c.p;

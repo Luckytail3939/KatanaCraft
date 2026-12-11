@@ -255,6 +255,7 @@ public final class RaieiClient {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (CASTS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;

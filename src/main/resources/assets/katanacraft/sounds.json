@@ -106,5 +106,32 @@
         "stream": false
       }
     ]
+  },
+  "divinity.heartbeat": {
+    "subtitle": "subtitles.katanacraft.divinity.heartbeat",
+    "sounds": [
+      {
+        "name": "katanacraft:divinity/heartbeat",
+        "stream": false
+      }
+    ]
+  },
+  "ult.slowmo_end": {
+    "subtitle": "subtitles.katanacraft.ult.slowmo_end",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/slowmo_end",
+        "stream": false
+      }
+    ]
+  },
+  "ult.time_rewind": {
+    "subtitle": "subtitles.katanacraft.ult.time_rewind",
+    "sounds": [
+      {
+        "name": "katanacraft:ult/time_rewind",
+        "stream": false
+      }
+    ]
   }
 }

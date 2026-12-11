@@ -394,6 +394,11 @@ public final class UltClient {
     @SubscribeEvent
     public static void onMovementInput(MovementInputUpdateEvent event) {
         if (!inputLocked()) return;
+        // 走っていた勢いも止めて、その場で静止する（落ちる時だけは落ちる）
+        net.minecraft.world.entity.player.Player pl = event.getEntity();
+        net.minecraft.world.phys.Vec3 v = pl.getDeltaMovement();
+        pl.setDeltaMovement(0, Math.min(0, v.y), 0);
+        pl.setSprinting(false);
         var in = event.getInput();
         in.leftImpulse = 0;
         in.forwardImpulse = 0;

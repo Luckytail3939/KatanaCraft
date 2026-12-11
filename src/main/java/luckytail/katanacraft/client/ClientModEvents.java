@@ -124,6 +124,14 @@ public final class ClientModEvents {
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR),
                 s -> luckytail.katanacraft.client.shinkoku.RiftWorlds.PORTAL_SHADER = s);
         event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "depth_copy"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.DepthCopy.SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "gate_disp"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX),
+                s -> luckytail.katanacraft.client.shinkoku.ShinkokuClient.GATE_DISP_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "ult_marble"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
                 s -> luckytail.katanacraft.client.ult.UltMarble.SHADER = s);

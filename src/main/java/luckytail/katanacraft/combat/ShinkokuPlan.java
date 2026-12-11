@@ -25,8 +25,76 @@ public final class ShinkokuPlan {
     /** 分身は雷のように一瞬で斬り抜ける（DASH tick）。毎 tick 1体ずつ */
     public static final int CLONE_FIRST = 32, CLONES = 24, CLONE_GAP = 1, DASH = 2;
     public static final int BURST = 62, BURST_N = 10;
-    public static final int RISE = 76, SLASH = 106, SLASH_LEN = 8, RIFT = 114;
-    public static final int RESUME = 128, COLLAPSE = 154, BOOM = 170, END = 236;
+    /**
+     * GATE_T〜 空一面に光の門が並び（約2.5秒）、敵へ向きを揃えて、極細の雷を一斉に撃つ
+     * CHAIN_T〜 門から雷の鎖（天の鎖）が伸びて敵を縛る（PRESS_T）→ 鎖で宙へ吊り上げて固定 → 一呼吸 → SLASH 天地を断ち割る一閃
+     */
+    public static final int GATE_T = 70, CHAIN_T = 176, PRESS_T = CHAIN_T + 8;
+    /** 雷の鎖で縛った敵を、宙へ吊り上げて固定（LIFT_T〜）→ 一呼吸 → SLASH */
+    public static final int LIFT_T = PRESS_T + 6, LIFT_LEN = 40;
+    public static final int SLASH = LIFT_T + LIFT_LEN + 24, SLASH_LEN = 8, RISE = SLASH - 24, RIFT = SLASH + 8;
+    /** 敵を持ち上げる高さ。亀裂はこの高さで敵を貫く（傾き RIFT_RISE / RIFT_HALF） */
+    /**
+     * 次元が割れた直後から時が動き出すまで、すべてが引き延ばされてゆっくりになる（スロー）。
+     * 台本の時刻は「実効時刻」で書き、経過 tick を eff() で直す。RIFT から RESUME までの 14 tick を、
+     * SLOW_RAMP tick かけて速さ SLOW_K まで落とし、そのまま進み、最後に SLOW_RAMP tick かけて元へ戻す
+     */
+    public static final float SLOW_K = 0.15F, SLOW_RAMP = 6F;
+    public static final float SLOW_HOLD = ((ShinkokuPlan.RESUME - ShinkokuPlan.RIFT) - SLOW_RAMP * (1 + SLOW_K)) / SLOW_K;
+    /** スローで延びる分（経過 tick で） */
+    public static final int SLOW_EXTRA = (int) Math.ceil(SLOW_RAMP * 2 + SLOW_HOLD - (ShinkokuPlan.RESUME - ShinkokuPlan.RIFT));
+
+    /**
+     * 始まり（時計の魔法陣が開き、時が巻き戻って夜になり、止まるまで）は OPEN_K 倍の速さで進める。
+     * REW_A〜REW_B の間に空の時刻が昨日の夜まで巻き戻り、REW_B〜STOP で時が止まる
+     */
+    public static final float OPEN_K = 0.5F;
+    public static final int OPEN_EXTRA = (int) (ShinkokuPlan.STOP / OPEN_K) - ShinkokuPlan.STOP;
+    public static final float REW_A = 8F, REW_B = 26F;
+    /** 経過 tick と台本の時刻の差（始まりとスローで延びる分） */
+    public static final int EXTRA = OPEN_EXTRA + SLOW_EXTRA;
+
+    private static float open(float raw) {
+        return raw < STOP / OPEN_K ? raw * OPEN_K : raw - OPEN_EXTRA;
+    }
+
+    /** 巻き戻しの進み具合 0〜1（なめらか） */
+    public static float rewind(float t) {
+        float u = Math.max(0F, Math.min(1F, (t - REW_A) / (REW_B - REW_A)));
+        return u * u * (3 - 2 * u);
+    }
+
+    /** 時が止まる具合 0〜1（巻き戻しが終わってから一気に） */
+    public static float stopIn(float t) {
+        float u = Math.max(0F, Math.min(1F, (t - REW_B) / (STOP - REW_B)));
+        return 1F - (1F - u) * (1F - u);
+    }
+
+    public static float eff(float raw) {
+        return slowEff(open(raw));
+    }
+
+    private static float slowEff(float raw) {
+        if (raw <= RIFT) return raw;
+        float x = raw - RIFT;
+        float r1 = SLOW_RAMP, r2 = SLOW_RAMP + SLOW_HOLD, r3 = r2 + SLOW_RAMP;
+        float e;
+        if (x < r1) e = x - (1 - SLOW_K) * x * x / (2 * r1);                      // 1 → K へ
+        else if (x < r2) e = r1 * (1 + SLOW_K) / 2 + SLOW_K * (x - r1);           // K のまま
+        else if (x < r3) { float y = x - r2; e = r1 * (1 + SLOW_K) / 2 + SLOW_K * SLOW_HOLD + SLOW_K * y + (1 - SLOW_K) * y * y / (2 * r1); } // K → 1 へ
+        else return raw - (r3 - (RESUME - RIFT));
+        return RIFT + e;
+    }
+
+    /** スローの中なら 0〜1 の進み具合、そうでなければ -1 */
+    public static float slow(float raw) {
+        float x = open(raw) - RIFT, len = SLOW_RAMP * 2 + SLOW_HOLD;
+        return x > 0 && x < len ? x / len : -1F;
+    }
+
+    public static final double HOLD_H = 26, RIFT_RISE = 112;
+    public static final int RESUME = SLASH + 22, COLLAPSE = RESUME + 26, BOOM = COLLAPSE + 16, END = BOOM + 66;
+    public static final double PRESS_R = 24;
     /** 時を止める範囲・分身が斬り抜ける半径・亀裂の半分の長さ・爆発の半径 */
     public static final double RADIUS = 48, CLONE_R = 30, RIFT_HALF = 260, BLAST_R = 56;
     public static final int CUTS_PER = 3;
@@ -130,8 +198,10 @@ public final class ShinkokuPlan {
             }
         }
         Vec3 up = new Vec3(0, 1, 0);
-        riftA = center.add(side.scale(-RIFT_HALF)).add(up.scale(210));
-        riftB = center.add(side.scale(RIFT_HALF)).add(up.scale(-14));
+        // 宙に固定した敵を、亀裂がまっすぐ貫く
+        Vec3 hold = center.add(0, HOLD_H, 0);
+        riftA = hold.add(side.scale(-RIFT_HALF)).add(up.scale(RIFT_RISE));
+        riftB = hold.add(side.scale(RIFT_HALF)).add(up.scale(-RIFT_RISE));
     }
 
     /** 分身 i が刻む画 {文字, 画}（無ければ null） */
@@ -180,6 +250,20 @@ public final class ShinkokuPlan {
     }
 
     /** 亀裂の中心（線の中点） */
+    /** 宙に固定する点（敵の真上） */
+    public Vec3 hold() {
+        return center.add(0, HOLD_H, 0);
+    }
+
+    /** 持ち上げた敵を置く所: 横へのずれは縮め、亀裂の線の上へ並べる（足の位置） */
+    public Vec3 holdFor(Vec3 from, double height) {
+        double s = (from.x - center.x) * side.x + (from.z - center.z) * side.z;
+        double f = (from.x - center.x) * fwd.x + (from.z - center.z) * fwd.z;
+        s *= 0.4;
+        f *= 0.15;
+        return hold().add(side.scale(s)).add(fwd.scale(f)).add(0, -RIFT_RISE / RIFT_HALF * s - height * 0.5, 0);
+    }
+
     public Vec3 riftMid() {
         return riftA.add(riftB).scale(0.5);
     }

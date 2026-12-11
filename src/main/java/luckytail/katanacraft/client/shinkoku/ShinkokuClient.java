@@ -49,7 +49,10 @@ public final class ShinkokuClient {
         final long start;
         long end = Long.MAX_VALUE;
         Cast(int id, ShinkokuPlan plan, long start) { this.casterId = id; this.plan = plan; this.start = start; }
-        float time(float partial) { return ClientKatanaState.clientTicks + partial - start; }
+        /** 台本の時刻（すべてが止まる間は進まない） */
+        float time(float partial) { return ShinkokuPlan.eff(raw(partial)); }
+        float raw(float partial) { return ClientKatanaState.clientTicks + partial - start; }
+        float lastT = -1;
     }
 
     private static final Map<Integer, Cast> CASTS = new HashMap<>();
@@ -62,7 +65,7 @@ public final class ShinkokuClient {
             CASTS.put(p.casterId, c);
             RiftWorlds.prepare(worldOf(p.plan));
             if (mc.level != null && mc.level.getEntity(p.casterId) instanceof Player pl) {
-                luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, 0, ShinkokuPlan.END + 4);
+                luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, 0, ShinkokuPlan.END + ShinkokuPlan.EXTRA + 4);
                 luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "ult_tokitachi", 2);
                 if (pl == mc.player) beginCamera(c);
             }
@@ -117,8 +120,9 @@ public final class ShinkokuClient {
             float t = c.time(partial);
             float radius, invert;
             if (t < ShinkokuPlan.RESUME) {
-                float f = Mth.clamp(t / ShinkokuPlan.STOP, 0F, 1F);
-                radius = 1.3F * (1F - (1F - f) * (1F - f));
+                float f = ShinkokuPlan.stopIn(t);
+                if (f <= 0F) continue;
+                radius = 1.3F * f;
                 invert = 0F;
             } else if (t < ShinkokuPlan.RESUME + 14) {
                 float f = (t - ShinkokuPlan.RESUME) / 14F;
@@ -127,13 +131,90 @@ public final class ShinkokuClient {
             } else {
                 continue;
             }
-            float grow = Mth.clamp(t / ShinkokuPlan.STOP, 0F, 1F);
-            grow = 1F - (1F - grow) * (1F - grow);
+            float grow = ShinkokuPlan.stopIn(t);
             float mirror = t < ShinkokuPlan.RESUME ? 1F : Math.max(0F, 1F - (t - ShinkokuPlan.RESUME) / 14F);
             Vec3 m = c.plan.caster;
             return new float[] {radius, invert, mirror, MIRROR_R * grow, (float) m.x, (float) m.y, (float) m.z, c.plan.yaw, t};
         }
         return null;
+    }
+
+    // ------------------------------------------------------------------ 時が巻き戻って、昨日の夜になる（見た目だけ）
+
+    private static boolean skyOverride;
+    private static long skyRealStart, skyStartTick, skyTarget, skyCast = Long.MIN_VALUE;
+
+    private static void applySky(float partial) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) { skyOverride = false; return; }
+        Cast c = null;
+        for (Cast x : CASTS.values()) if (inside(x)) { c = x; break; }
+        long now = ClientKatanaState.clientTicks;
+        if (c == null || c.time(partial) >= ShinkokuPlan.END) {
+            if (skyOverride) {
+                mc.level.setDayTime(skyRealStart + (now - skyStartTick));
+                skyOverride = false;
+            }
+            return;
+        }
+        if (!skyOverride || skyCast != c.start) {
+            if (!skyOverride) {
+                skyRealStart = mc.level.getDayTime();
+                skyStartTick = now;
+            }
+            skyCast = c.start;
+            // いちばん近い過去の真夜中（近すぎる時は、もう一日前）へ
+            long d = skyRealStart, day = Math.floorDiv(d, 24000L);
+            long target = Math.floorMod(d, 24000L) >= 18000L ? day * 24000L + 18000L : (day - 1) * 24000L + 18000L;
+            if (d - target < 8000L) target -= 24000L;
+            skyTarget = target;
+            skyOverride = true;
+        }
+        float t = c.time(partial);
+        double real = skyRealStart + (now - skyStartTick) + partial;
+        double back = Mth.clamp((t - (ShinkokuPlan.END - 14)) / 14F, 0F, 1F);
+        back = back * back * (3 - 2 * back);
+        double v = real + (skyTarget - real) * ShinkokuPlan.rewind(t);
+        v = v + (real - v) * back;
+        mc.level.setDayTime(dayValue(v));
+    }
+
+    /** 刻みの始まりと終わりにも（空の明るさや影 MOD の値は刻みごとに計算されることがある） */
+    @SubscribeEvent
+    public static void onSkyTick(TickEvent.ClientTickEvent event) {
+        if (CASTS.isEmpty() && !skyOverride) return;
+        applySky(event.phase == TickEvent.Phase.START ? 0F : 1F);
+    }
+
+    /**
+     * 時刻を書き込む値に。巻き戻して 0 より前になったら 8 日分（月の満ち欠けが一巡りする長さ）先へずらす
+     * （負の時刻は「昼夜が進まない」印として扱われ、昼に戻ってしまうため）
+     */
+    public static long dayValue(double v) {
+        long x = (long) Math.floor(v);
+        while (x < 0) x += 192000L;
+        return x;
+    }
+
+    @SubscribeEvent
+    public static void onSkyFrame(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.START) return;
+        if (CASTS.isEmpty() && !skyOverride) return;
+        applySky(event.renderTickTime);
+    }
+
+    /** 満天の星の濃さ 0〜1（夜へ巻き戻ると現れ、元の時刻へ戻ると消える） */
+    public static float stars(float partial) {
+        float k = 0F;
+        for (Cast c : CASTS.values()) {
+            if (!inside(c)) continue;
+            float t = c.time(partial);
+            if (t >= ShinkokuPlan.END) continue;
+            float back = Mth.clamp((t - (ShinkokuPlan.END - 14)) / 14F, 0F, 1F);
+            float rw = ShinkokuPlan.rewind(t);
+            k = Math.max(k, rw * rw * (1F - back));
+        }
+        return k;
     }
 
     /** 空の暗さ 0〜1（時が止まると暗くなり、一点が爆ぜるまで続く） */
@@ -147,8 +228,7 @@ public final class ShinkokuClient {
     }
 
     private static float moonAlpha(float t) {
-        float f = Mth.clamp(t / ShinkokuPlan.STOP, 0F, 1F);
-        float in = f * f * (3 - 2 * f);
+        float in = ShinkokuPlan.stopIn(t);
         float out = Mth.clamp(1F - (t - ShinkokuPlan.BOOM) / 30F, 0F, 1F);
         return in * out;
     }
@@ -201,6 +281,7 @@ public final class ShinkokuClient {
 
     @SubscribeEvent
     public static void onRenderWarp(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || WARP_SHADER == null || CASTS.isEmpty()) return;
         float partial = event.getPartialTick();
         Cast best = null;
@@ -212,7 +293,18 @@ public final class ShinkokuClient {
             float rk = rippleStrength(tt);
             if (k + rk > str + rip) { str = k; rip = rk; best = c; }
         }
-        if (best == null || str + rip <= 0.01F) return;
+        // 光の門が出ている間は、門のまわりの空間をゆがめる
+        Cast gateCast = null;
+        for (Cast c : CASTS.values()) {
+            float tt = c.time(partial);
+            if (inside(c) && tt >= GATE_T && tt < ShinkokuPlan.SLASH + 8) { gateCast = c; break; }
+        }
+        if ((best == null || str + rip <= 0.01F) && gateCast == null) return;
+        if (best == null || str + rip <= 0.01F) {
+            best = gateCast;
+            str = 0F;
+            rip = 0F;
+        }
         float t = best.time(partial);
         // 亀裂の両端を画面の座標へ（カメラの後ろに回った側は手前で切る）
         // 亀裂の真ん中を画面の座標へ。見る向きはカメラの角度から作る（この段階のポーズは当てにしない）
@@ -254,6 +346,7 @@ public final class ShinkokuClient {
 
         Minecraft mc = Minecraft.getInstance();
         com.mojang.blaze3d.pipeline.RenderTarget main = mc.getMainRenderTarget();
+        boolean disp = gateCast != null && GATE_DISP_SHADER != null && drawGateDisp(event, gateCast, partial, main, view, proj);
         if (warpCopy == null || warpCopy.width != main.width || warpCopy.height != main.height) {
             if (warpCopy != null) warpCopy.destroyBuffers();
             warpCopy = new com.mojang.blaze3d.pipeline.TextureTarget(main.width, main.height, false, Minecraft.ON_OSX);
@@ -278,6 +371,8 @@ public final class ShinkokuClient {
         }
         WARP_SHADER.safeGetUniform("Band").set(band);
         WARP_SHADER.safeGetUniform("Ripple").set(rip);
+        WARP_SHADER.safeGetUniform("DispOn").set(disp ? 1F : 0F);
+        if (disp) com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(1, dispTarget.getColorTextureId());
         WARP_SHADER.safeGetUniform("Strength").set(str);
         WARP_SHADER.safeGetUniform("Time").set(t / 20F);
         WARP_SHADER.safeGetUniform("Aspect").set(main.width / (float) Math.max(1, main.height));
@@ -293,6 +388,76 @@ public final class ShinkokuClient {
         com.mojang.blaze3d.systems.RenderSystem.enableDepthTest();
     }
 
+    /** ClientModEvents で登録（assets/katanacraft/shaders/core/gate_disp.json） */
+    public static net.minecraft.client.renderer.ShaderInstance GATE_DISP_SHADER;
+    private static com.mojang.blaze3d.pipeline.TextureTarget dispTarget;
+
+    /** 門 i の開き具合 0〜1（rain() と同じ決まり） */
+    static float gateOpenK(int i, float t) {
+        float ga = t - gateAppear(i);
+        if (ga < 0) return 0F;
+        float closeAll = Mth.clamp(1F - (t - (VOLLEY_T + VOLLEY_LEN + 4)) / 10F, 0F, 1F);
+        float closeChain = Mth.clamp(1F - (t - ShinkokuPlan.SLASH) / 8F, 0F, 1F);
+        return Mth.clamp(ga / 6F, 0F, 1F) * (isChainGate(i) ? closeChain : closeAll);
+    }
+
+    /** 門のまわりの「ずらし量」を半分の大きさの画面に描く。描いたら true */
+    private static boolean drawGateDisp(RenderLevelStageEvent event, Cast c, float partial, com.mojang.blaze3d.pipeline.RenderTarget main,
+                                        Matrix4f view, Matrix4f proj) {
+        float t = c.time(partial);
+        int w = Math.max(1, main.width / 2), h = Math.max(1, main.height / 2);
+        if (dispTarget == null || dispTarget.width != w || dispTarget.height != h) {
+            if (dispTarget != null) dispTarget.destroyBuffers();
+            dispTarget = new com.mojang.blaze3d.pipeline.TextureTarget(w, h, false, Minecraft.ON_OSX);
+            dispTarget.setFilterMode(org.lwjgl.opengl.GL11.GL_LINEAR);
+        }
+        dispTarget.setClearColor(0.5F, 0.5F, 0F, 1F);
+        dispTarget.clear(Minecraft.ON_OSX);
+        dispTarget.bindWrite(true);
+        net.minecraft.client.Camera camera = event.getCamera();
+        Vec3 cp = camera.getPosition();
+        org.joml.Vector3f lv = camera.getLeftVector(), uv = camera.getUpVector();
+        Vec3 right = new Vec3(-lv.x(), -lv.y(), -lv.z()), up = new Vec3(uv.x(), uv.y(), uv.z());
+        // 画面の座標はカメラの角度から自分で計算する（カメラを回してもゆがみが門に付いてくる）
+        Matrix4f vp = new Matrix4f(proj).mul(view);
+        com.mojang.blaze3d.vertex.BufferBuilder b = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+        b.begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR_TEX);
+        int count = 0;
+        for (int i = 0; i < GATE_N; i++) {
+            float open = gateOpenK(i, t);
+            if (open <= 0.02F) continue;
+            Vec3 p = gatePos(c.plan, i).subtract(cp);
+            float R = (3.2F + (i % 3) * 0.8F) * 2.6F * open;
+            Vec3 rx = right.scale(R), uy = up.scale(R);
+            float ph = (i * 0.37F) % 1F;
+            Vec3[] q = {p.subtract(rx).subtract(uy), p.add(rx).subtract(uy), p.add(rx).add(uy), p.subtract(rx).add(uy)};
+            float[][] tc = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+            float[][] nd = new float[4][];
+            boolean ok = true;
+            for (int k = 0; k < 4; k++) {
+                org.joml.Vector4f v = vp.transform(new org.joml.Vector4f((float) q[k].x, (float) q[k].y, (float) q[k].z, 1F));
+                if (v.w <= 0.1F) { ok = false; break; } // カメラの後ろ
+                nd[k] = new float[] {v.x / v.w, v.y / v.w};
+            }
+            if (!ok) continue;
+            for (int k = 0; k < 4; k++) b.vertex(nd[k][0], nd[k][1], 0).color(ph, 0F, 0F, open).uv(tc[k][0], tc[k][1]).endVertex();
+            count++;
+        }
+        if (count == 0) {
+            b.end().release();
+            main.bindWrite(true);
+            return false;
+        }
+        com.mojang.blaze3d.systems.RenderSystem.disableDepthTest();
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.disableCull();
+        com.mojang.blaze3d.systems.RenderSystem.setShader(() -> GATE_DISP_SHADER);
+        GATE_DISP_SHADER.safeGetUniform("Time").set(t / 20F);
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(b.end());
+        main.bindWrite(true); // 描く範囲（ビューポート）も画面いっぱいに戻す
+        return true;
+    }
+
     // ------------------------------------------------------------------ 吸い込まれる粒
 
     @SubscribeEvent
@@ -301,11 +466,25 @@ public final class ShinkokuClient {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null || mc.isPaused()) return;
         long now = ClientKatanaState.clientTicks;
-        CASTS.values().removeIf(c -> now - c.start > ShinkokuPlan.BOOM + 230 || (c.end != Long.MAX_VALUE && now - c.end > 200));
+        CASTS.values().removeIf(c -> now - c.start > ShinkokuPlan.BOOM + ShinkokuPlan.EXTRA + 230 || (c.end != Long.MAX_VALUE && now - c.end > 200));
         var rnd = mc.level.random;
         for (Cast c : CASTS.values()) {
-            float t = now - c.start;
+            float raw = now - c.start;
+            float t = ShinkokuPlan.eff(raw);
             ShinkokuPlan plan = c.plan;
+            // スローの間は台本の 1 tick が何 tick にも延びる（同じ時刻の出来事は一度だけ）
+            t = (float) Math.floor(t);
+            if (t == c.lastT) continue;
+            c.lastT = t;
+            if (t == ShinkokuPlan.REW_A && inside(c)) {
+                // 時が巻き戻る
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(luckytail.katanacraft.registry.ModSounds.TIME_REWIND.get(), 1.0F, 1.0F));
+            }
+            if (t == ShinkokuPlan.RIFT && inside(c)) {
+                // 時が引き延ばされる
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(luckytail.katanacraft.registry.ModSounds.TIME_RESUME_SLOWMO.get(), 1.0F, 1.0F));
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_AMBIENT, 0.5F, 1.0F));
+            }
             if (t > ShinkokuPlan.RESUME && t < ShinkokuPlan.BOOM) {
                 Vec3 mid = plan.riftMid();
                 for (int i = 0; i < 24; i++) {
@@ -326,6 +505,31 @@ public final class ShinkokuClient {
                 }
             }
             if (t == ShinkokuPlan.BOOM) scorch(plan);
+            // 金の雷が地面を焦がしながら進む（通った所に焼け筋が残り、火花と煙が上がる）
+            if (t >= VOLLEY_T && t <= VOLLEY_T + VOLLEY_LEN + RAIN_LIFE) {
+                for (int k = 0; k < RAIN_N; k++) {
+                    Object[] ray = rainRay(plan, k);
+                    float lt = t - (float) ray[0];
+                    if (lt < RAIN_FALL || lt > RAIN_FALL + SWEEP + 1) continue;
+                    Vec3 g = sweepAt(ray, lt);
+                    if (((int) t + k) % 3 == 0) {
+                        Vec3 p0 = sweepAt(ray, lt - 3);
+                        if (p0.distanceToSqr(g) > 0.25)
+                            luckytail.katanacraft.client.ult.ScorchMarks.addPath(p0, g, plan.seed ^ 0x7711L, plan.seed + k * 31L + (long) t, 1.2, false);
+                    }
+                    if (rnd.nextInt(2) == 0) mc.level.addParticle(ParticleTypes.LAVA, g.x, g.y + 0.2, g.z, 0, 0, 0);
+                    mc.level.addParticle(ParticleTypes.ELECTRIC_SPARK, g.x, g.y + 0.3, g.z, rnd.nextGaussian() * 0.3, 0.2, rnd.nextGaussian() * 0.3);
+                    if (rnd.nextInt(3) == 0) mc.level.addParticle(ParticleTypes.SMOKE, g.x, g.y + 0.3, g.z, 0, 0.05, 0);
+                }
+                luckytail.katanacraft.client.ult.ScorchMarks.ignite(plan.seed ^ 0x7711L);
+                if (inside(c) && t > VOLLEY_T + 1 && t < VOLLEY_T + VOLLEY_LEN + SWEEP)
+                    mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT, 1.5F + rnd.nextFloat() * 0.5F, 0.3F));
+            }
+            // 巨大な刀身が顕現する音
+            if (t == ShinkokuPlan.RISE && inside(c)) {
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_ACTIVATE, 0.5F, 1.0F));
+                mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.TRIDENT_THUNDER, 0.6F, 0.9F));
+            }
             // 大事な音は、カメラが遠くても聞こえるように聞く人の耳元で鳴らす
             if (inside(c)) {
                 net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
@@ -336,6 +540,8 @@ public final class ShinkokuClient {
                 }
                 if (t == ShinkokuPlan.RIFT + 6) sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.PORTAL_TRIGGER, 0.6F, 0.6F));
                 if (t == ShinkokuPlan.RESUME) {
+                    // スローモーションが終わり、吸い込まれていく
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(luckytail.katanacraft.registry.ModSounds.SLOWMO_END.get(), 1.0F, 1.0F));
                     sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(luckytail.katanacraft.registry.ModSounds.TIME_RESUME_EXPLOSION.get(), 1.0F, 1.0F));
                     sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_CLUSTER_BREAK, 0.5F, 0.9F));
                 }
@@ -347,29 +553,60 @@ public final class ShinkokuClient {
                     sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 0.5F, 1.0F));
                 }
             }
-            // 門が開く音・撃ち出す音・地面に落ちる音（カメラが遠くても聞こえるように、聞く人の耳元で鳴らす）
-            if (t >= RAIN_START - GATE_PRE - 1 && t <= ShinkokuPlan.SLASH + 6 && inside(c)) {
-                int opens = 0, fires = 0, hits = 0;
+            // 門が並ぶ音・向きを揃える音・撃ち出す音・地面に落ちる音（聞く人の耳元で）
+            if (t >= GATE_T && t <= VOLLEY_T + VOLLEY_LEN + 10 && inside(c)) {
+                net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
+                int opens = 0;
+                for (int i = 0; i < GATE_N && opens < 1; i++) {
+                    if ((int) Math.floor(gateAppear(i)) == (int) t) {
+                        sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(luckytail.katanacraft.registry.ModSounds.GATE_OPEN.get(), 0.8F + rnd.nextFloat() * 0.5F, 0.35F));
+                        opens++;
+                    }
+                }
+                if (t == AIM_T) sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT, 1.4F, 0.8F));
+                int fires = 0, hits = 0;
                 for (int k = 0; k < RAIN_N; k++) {
                     Object[] ray = rainRay(plan, k);
                     int ts = (int) Math.floor((float) ray[0]);
-                    if (ts - (int) GATE_PRE == (int) t && opens < 2) {
-                        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                luckytail.katanacraft.registry.ModSounds.GATE_OPEN.get(), 0.85F + rnd.nextFloat() * 0.35F, 0.45F));
-                        opens++;
-                    }
                     if (ts == (int) t && fires < 3) {
-                        mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                luckytail.katanacraft.registry.ModSounds.GATE_FIRE.get(), 0.8F + rnd.nextFloat() * 0.4F, 0.6F));
+                        sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(luckytail.katanacraft.registry.ModSounds.GATE_FIRE.get(), 0.8F + rnd.nextFloat() * 0.4F, 0.55F));
                         fires++;
                     }
-                    if ((int) Math.floor((float) ray[0] + RAIN_FALL) == (int) t && hits < 2) {
+                    if ((int) Math.floor((float) ray[0] + RAIN_FALL) == (int) t && hits < 1) {
                         Vec3 b = (Vec3) ray[2];
-                        if (hits == 0) mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7F + rnd.nextFloat() * 0.5F, 0.5F));
-                        for (int i = 0; i < 8; i++) mc.level.addParticle(ParticleTypes.END_ROD, b.x, b.y + 0.5, b.z, rnd.nextGaussian() * 0.25, 0.2 + rnd.nextDouble() * 0.4, rnd.nextGaussian() * 0.25);
+                        sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_RESONATE, 0.7F + rnd.nextFloat() * 0.5F, 0.45F));
+                        for (int i = 0; i < 6; i++) mc.level.addParticle(ParticleTypes.END_ROD, b.x, b.y + 0.5, b.z, rnd.nextGaussian() * 0.25, 0.2 + rnd.nextDouble() * 0.4, rnd.nextGaussian() * 0.25);
                         hits++;
                     }
+                }
+            }
+            if (inside(c)) {
+                net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
+                // 雷の鎖が伸びて、縛る
+                if (t == CHAIN_T) {
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.CHAIN_BREAK, 0.6F, 1.0F));
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.TRIDENT_RIPTIDE_3, 1.2F, 0.7F));
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT, 1.4F, 0.6F));
+                }
+                if (t > CHAIN_T && t < BIND_T && ((int) t) % 2 == 0)
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.CHAIN_STEP, 0.6F + (t - CHAIN_T) * 0.05F, 0.8F));
+                if (t == BIND_T) {
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.CHAIN_PLACE, 0.5F, 1.0F));
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.6F, 0.6F));
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_THUNDER, 1.2F, 0.6F));
+                }
+                // 鎖のまわりで弾ける雷
+                if (t > BIND_T && t < ShinkokuPlan.SLASH - 9 && ((int) t) % 5 == 0)
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT, 1.6F + rnd.nextFloat() * 0.4F, 0.25F));
+                // 一閃で鎖が砕ける
+                if (t == ShinkokuPlan.SLASH + 1) sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.CHAIN_BREAK, 0.5F, 1.0F));
+                // 鎖で宙へ吊り上げる
+                if (t > ShinkokuPlan.LIFT_T && t < ShinkokuPlan.LIFT_T + ShinkokuPlan.LIFT_LEN && ((int) t) % 4 == 0)
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.CHAIN_STEP,
+                            0.6F + (t - ShinkokuPlan.LIFT_T) / 60F, 0.9F));
+                if (t == ShinkokuPlan.LIFT_T + ShinkokuPlan.LIFT_LEN) {
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.CHAIN_PLACE, 0.6F, 1.0F));
+                    sm.play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_SET_SPAWN, 0.8F, 0.8F));
                 }
             }
             // 爆風: 外へ吹き飛ぶ煙・炎・地面のかけら（衝撃の輪に合わせて）
@@ -440,6 +677,7 @@ public final class ShinkokuClient {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || CASTS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -467,6 +705,14 @@ public final class ShinkokuClient {
 
         // 金の分身
         for (Cast c : CASTS.values()) renderClones(mc, c, c.time(partial), cam, ps, buf);
+
+        // 雷の巨人の鎧の腕（光らない、実体のある部分）
+        VertexConsumer armor = buf.getBuffer(RenderType.debugQuads());
+        for (Cast c : CASTS.values()) {
+            float fd = c.end == Long.MAX_VALUE ? 1F : Mth.clamp(1F - (ClientKatanaState.clientTicks + partial - c.end) / 20F, 0F, 1F);
+            giantArmor(ps, armor, cam, c.plan, c.time(partial), fd);
+        }
+        buf.endBatch(RenderType.debugQuads());
 
         VertexConsumer vc = buf.getBuffer(RenderType.lightning());
         for (Cast c : CASTS.values()) {
@@ -503,10 +749,9 @@ public final class ShinkokuClient {
         // 時が動き出す瞬間に、針が逆回転して砕ける。裂け目が開いた後は少し控えめに
         float cut = Mth.clamp((t - ShinkokuPlan.RESUME) / 16F, 0F, 1F);
         float dim = t < ShinkokuPlan.RIFT ? 1F : 1F - 0.45F * Mth.clamp((t - ShinkokuPlan.RIFT) / 8F, 0F, 1F);
-        float clockA = (1F - cut) * stopIn * fade * dim;
+        float clockA = (1F - cut) * Mth.clamp(t / 6F, 0F, 1F) * fade * dim;
         if (t >= ShinkokuPlan.RESUME && t < ShinkokuPlan.RESUME + 40) clockShards(ps, vc, cam, plan, t, fade);
-        float rk = rainK(t);
-        if (clockA > 0.01F) magicCircle(ps, vc, cam, plan, t, clockA * (1F + 0.6F * rk), cut);
+        if (clockA > 0.01F) magicCircle(ps, vc, cam, plan, t, clockA, cut);
 
         // --- 魔法陣から降りそそぐ光（刻断ちの前）
         rain(ps, vc, cam, plan, t, fade);
@@ -605,70 +850,8 @@ public final class ShinkokuClient {
             slash(ps, vc, cam, plan.cutA[j], b, plan.fwd, w * 0.5F, al * fade);
         }
 
-        // --- 天を貫く光の刀身
-        Vec3 hilt = plan.caster.add(0, 2.2, 0);
-        if (t >= ShinkokuPlan.RISE && t < ShinkokuPlan.SLASH + ShinkokuPlan.SLASH_LEN) {
-            float u = Mth.clamp((t - ShinkokuPlan.RISE) / 14F, 0F, 1F);
-            u = 1F - (1F - u) * (1F - u);
-            if (t < ShinkokuPlan.SLASH) {
-                float len = 140F * u;
-                float w = 0.8F + 0.5F * u + 0.15F * Mth.sin(t * 1.3F);
-                glow(ps, vc, cam, hilt, hilt.add(up.scale(len)), seed + 300, w, 0F, fade);
-                RaijuFx.orb(ps.last(), vc, hilt.subtract(cam), 1.4F + u, seed + 301, 0.9F * fade);
-                // 刀身にまとわりつく光
-                for (int k = 0; k < 4; k++) {
-                    float y0 = (t * 2.2F + k * 35F) % Math.max(1F, len);
-                    Vec3 p0 = hilt.add(up.scale(y0));
-                    glow(ps, vc, cam, p0, p0.add(up.scale(8)).add(Mth.cos(t + k) * 1.5, 0, Mth.sin(t + k) * 1.5), seed + 310 + k, 0.15F, 0.6F, 0.7F * fade);
-                }
-            }
-        }
-
-        // --- 超規模の刻断ち: 光の刀身が空から大地まで斜めに振り下ろされる
-        float st = t - ShinkokuPlan.SLASH;
-        if (st >= 0 && st < ShinkokuPlan.SLASH_LEN + 10) {
-            float sweep = Mth.clamp(st / 3F, 0F, 1F);
-            sweep = 1F - (1F - sweep) * (1F - sweep) * (1F - sweep);
-            float al = st < ShinkokuPlan.SLASH_LEN ? 1F : 1F - (st - ShinkokuPlan.SLASH_LEN) / 10F;
-            Vec3 tip = plan.riftA.add(plan.riftB.subtract(plan.riftA).scale(sweep));
-            slash(ps, vc, cam, plan.riftA, tip, plan.fwd, 3.2F, al * fade);
-            slash(ps, vc, cam, plan.riftA, tip, plan.fwd.scale(-1), 1.4F, al * 0.7F * fade);
-            // 刀身そのもの（本体の手元から切っ先まで）と、振り抜いた跡に広がる光の扇
-            if (st < 4) glow(ps, vc, cam, hilt, tip, seed + 401, 1.6F, 0F, (1F - st / 4F) * fade);
-            {
-                Matrix4f m = ps.last().pose();
-                int n = 16;
-                Vec3 prev = plan.riftA;
-                for (int k = 1; k <= n; k++) {
-                    Vec3 q = plan.riftA.add(tip.subtract(plan.riftA).scale(k / (float) n));
-                    float fa = 0.22F * al * fade * (k / (float) n);
-                    tri(m, vc, cam, hilt, prev, q, GR, GG, GB, fa * 0.25F, fa);
-                    prev = q;
-                }
-            }
-            // 刃に沿って弾ける稲妻
-            for (int k = 0; k < 14; k++) {
-                float u = (k + 0.5F) / 14F * sweep;
-                Vec3 p = plan.riftA.add(plan.riftB.subtract(plan.riftA).scale(u));
-                java.util.Random r = new java.util.Random(seed + 430 + k + (long) (st * 3));
-                Vec3 off = new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize().scale(8 + r.nextDouble() * 10);
-                glow(ps, vc, cam, p, p.add(off), seed + 440 + k + (long) (st * 3), 0.25F, 1.6F, 0.8F * al * fade);
-            }
-            // 振り下ろした先（大地）: 光の柱と衝撃の輪
-            if (sweep > 0.98F) {
-                float it = Mth.clamp((st - 3) / 14F, 0F, 1F);
-                float ia = (1F - it) * fade;
-                Vec3 g = plan.riftB.add(0, 14, 0);
-                Vec3 ground = new Vec3(g.x, plan.center.y + 0.2, g.z);
-                glow(ps, vc, cam, ground, ground.add(0, 90, 0), seed + 460, 3.5F * (1F - it), 0F, ia);
-                RaijuFx.orb(ps.last(), vc, ground.add(0, 2, 0).subtract(cam), 6F * (1F - it) + 2F, seed + 461, ia);
-                ps.pushPose();
-                ps.translate(ground.x - cam.x, ground.y - cam.y, ground.z - cam.z);
-                RaijuFx.ring(ps.last(), vc, 5F + it * 60F, 1.6F, 0F, GR, GG, GB, ia);
-                RaijuFx.ring(ps.last(), vc, 3F + it * 38F, 0.8F, 0F, 1F, 1F, 0.95F, ia);
-                ps.popPose();
-            }
-        }
+        // --- 巨大な雷の刀身: 掲げて顕現し、亀裂と同じ角度で天から大地まで振り抜く
+        giantBladeFx(ps, vc, cam, plan, t, fade);
 
         // --- 次元の裂け目（縁の稲妻・中の星と渦・砕けた空間のかけら・空へ走るひび）
         float rw = ShinkokuPlan.riftWidth(t);
@@ -800,37 +983,121 @@ public final class ShinkokuClient {
         }
     }
 
-    // ---- 魔法陣から降りそそぐ光
+    // ---- 光の門（ゲートオブバビロン）と、束ねて撃ち下ろす光
 
-    static final int RAIN_START = ShinkokuPlan.BURST + 8, RAIN_N = 90;
+    /** 門の数・門が並ぶ時間・向きを揃える時間・撃つ時刻と撃ち続ける長さ */
+    static final int GATE_T = ShinkokuPlan.GATE_T, GATE_N = 72, DEPLOY = 50, AIM_T = GATE_T + DEPLOY + 2, AIM_LEN = 12;
+    static final int VOLLEY_T = AIM_T + AIM_LEN + 2, VOLLEY_LEN = 16, RAIN_N = GATE_N;
+    /** 雷が地面を薙ぎ払う長さ（tick） */
+    static final float SWEEP = 14F;
+    /** 雷の鎖: 伸び始め・縛る瞬間・本数 */
+    static final int CHAIN_T = ShinkokuPlan.CHAIN_T, BIND_T = ShinkokuPlan.PRESS_T, CHAINS = 8;
+    /** 雷の色（紫電） */
+    private static final float VR = 0.78F, VG = 0.55F, VB = 1F;
 
-    /** 光の降りそそぐ強さ 0〜1（刻断ちに向けて強まる） */
-    static float rainK(float t) {
-        if (t < RAIN_START || t > ShinkokuPlan.SLASH + 6) return 0F;
-        float u = Mth.clamp((t - RAIN_START) / (float) (ShinkokuPlan.SLASH - RAIN_START), 0F, 1F);
-        float out = Mth.clamp(1F - (t - ShinkokuPlan.SLASH) / 6F, 0F, 1F);
-        return (0.3F + 0.7F * u) * out;
+    /** 鎖を撃つ門の番号（左右に散らばる 8 つ） */
+    static int chainGate(int j) {
+        return Math.min(GATE_N - 1, Math.round((j + 0.5F) * GATE_N / CHAINS));
     }
 
-    /** k 本目の光: {出る時刻, 魔法陣の上の始点, 地面の落ちる点} */
+    static boolean isChainGate(int i) {
+        for (int j = 0; j < CHAINS; j++) if (chainGate(j) == i) return true;
+        return false;
+    }
+
+    /** 縛った敵のいる所（吊り上げに合わせて昇る） */
+    static Vec3 boundAt(ShinkokuPlan plan, float t) {
+        float lu = Mth.clamp((t - ShinkokuPlan.LIFT_T) / ShinkokuPlan.LIFT_LEN, 0F, 1F);
+        lu = lu * lu * (3 - 2 * lu);
+        return plan.center.add(0, 1.0 + ShinkokuPlan.HOLD_H * lu, 0);
+    }
+
+    /** 門 i の方角（敵から見て、本体の向きを 0 として左右 ±130°） */
+    static float gateAz(int i) {
+        return (-130F + 260F * (i + 0.5F) / GATE_N) * Mth.DEG_TO_RAD;
+    }
+
+    /** 門 i の位置（敵のまわりの空に、広く並ぶ） */
+    static Vec3 gatePos(ShinkokuPlan plan, int i) {
+        java.util.Random r = new java.util.Random(plan.seed * 31 + i * 104729L);
+        float az = gateAz(i) + (r.nextFloat() - 0.5F) * 0.05F;
+        double rad = 60 + r.nextDouble() * 55, h = 38 + r.nextDouble() * 75;
+        Vec3 dir = plan.fwd.scale(Mth.cos(az)).add(plan.side.scale(Mth.sin(az)));
+        return plan.center.add(dir.scale(rad)).add(0, h, 0);
+    }
+
+    /** 門 i が現れる時刻（左から右へ、順に） */
+    static float gateAppear(int i) {
+        return GATE_T + (DEPLOY - 8) * i / (float) GATE_N;
+    }
+
+    /** k 本目の光: {撃つ時刻, 門の番号, 地面の落ちる点, 太さ} */
+    /**
+     * k 本目の雷: {撃つ時刻, 門の番号, 薙ぎ払いの始まり, 終わり, 太さ}。
+     * どの雷も地面を薙ぎ払いながら進み、その途中で必ず敵の所を通る
+     */
     private static Object[] rainRay(ShinkokuPlan plan, int k) {
         java.util.Random r = new java.util.Random(plan.seed * 13 + k * 7919L);
-        float span = ShinkokuPlan.SLASH - 24 - RAIN_START; // 撃ち出す音が鳴り終わってから無音になるように
-        float ts = RAIN_START + (float) Math.pow(k / (float) RAIN_N, 0.75) * span + r.nextFloat() * 2F;
-        Vec3[] e = clockAxes(plan);
-        double ra = 95 * Math.sqrt(r.nextDouble()), aa = r.nextDouble() * Math.PI * 2;
-        Vec3 from = clockCenter(plan).add(e[0].scale(Math.cos(aa) * ra)).add(e[1].scale(Math.sin(aa) * ra));
-        double rb = 58 * Math.sqrt(r.nextDouble()), ab = r.nextDouble() * Math.PI * 2;
-        Vec3 to = new Vec3(plan.center.x + Math.cos(ab) * rb, plan.center.y + 0.15, plan.center.z + Math.sin(ab) * rb);
-        return new Object[] {ts, from, to, 0.5F + r.nextFloat() * 0.7F};
+        int gi = k % GATE_N;
+        float ts = VOLLEY_T + r.nextFloat() * VOLLEY_LEN;
+        double ang = r.nextDouble() * Math.PI * 2, len = 22 + r.nextDouble() * 24;
+        Vec3 g = new Vec3(plan.center.x, plan.center.y + 0.15, plan.center.z);
+        Vec3 d = new Vec3(Math.cos(ang), 0, Math.sin(ang)).scale(len * 0.5);
+        return new Object[] {ts, gi, g.subtract(d), g.add(d), 0.05F + r.nextFloat() * 0.04F};
     }
 
-    private static final float RAIN_FALL = 5F, RAIN_LIFE = 13F, GATE_PRE = 9F;
+    /** 雷が地面に触れている所（lt = 撃ってからの時間） */
+    static Vec3 sweepAt(Object[] ray, float lt) {
+        Vec3 a = (Vec3) ray[2], b = (Vec3) ray[3];
+        float u = Mth.clamp((lt - RAIN_FALL) / SWEEP, 0F, 1F);
+        u = u * u * (3 - 2 * u);
+        return a.add(b.subtract(a).scale(u));
+    }
+
+    /** 門が向く先（敵） */
+    static Vec3 gateAim(ShinkokuPlan plan, int i) {
+        return new Vec3(plan.center.x, plan.center.y + 1, plan.center.z);
+    }
+
+    private static final float RAIN_FALL = 1.2F, RAIN_LIFE = 1.2F + 14F + 4F;
 
     /**
-     * ゲートオブバビロンのような門: 空間に開く金の水面。中心から波紋が広がり、縁はうねって光り、
-     * まわりの空間がにじむ。n = 門の向き（撃ち出す方向）
+     * 軽い門: 金の水面と縁。内側から波紋が次々に広がり、撃つ直前は中心が盛り上がるように明るくなる。n = 向き
+     * fire = 撃った瞬間の光（1→0）、ready = 撃つ直前の溜め（0→1）
      */
+    private static void lightGate(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 c, Vec3 n, float R, float open, float t, long seed,
+                                  float fire, float ready) {
+        if (open <= 0.01F) return;
+        Vec3 ref = Math.abs(n.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 e1 = n.cross(ref).normalize(), e2 = n.cross(e1).normalize();
+        float r = R * (0.2F + 0.8F * open);
+        Matrix4f m = ps.last().pose();
+        int N = 16;
+        float ph = (seed % 100) * 0.1F;
+        // 水面（中心が手前へ少し盛り上がる。撃つ直前ほど強く）
+        Vec3 bulge = c.add(n.scale(r * (0.08F + 0.3F * ready)));
+        Vec3 prev = null;
+        for (int i = 0; i <= N; i++) {
+            float a = i / (float) N * Mth.TWO_PI;
+            float wob = 1F + 0.05F * Mth.sin(5F * a + t * 0.35F + ph);
+            Vec3 p = c.add(e1.scale(Mth.cos(a) * r * wob)).add(e2.scale(Mth.sin(a) * r * wob));
+            if (prev != null) {
+                tri(m, vc, cam, bulge, prev, p, GR, GG * 0.85F, GB * 0.55F, (0.35F + 0.4F * ready + 0.4F * fire) * open, 0.08F * open);
+                quadV(m, vc, cam, prev, p, p.add(p.subtract(c).normalize().scale(0.3)), prev.add(prev.subtract(c).normalize().scale(0.3)), 1F, 0.95F, 0.8F, open);
+            }
+            prev = p;
+        }
+        // 内側から外へ広がる波紋（3つ。撃つ直前は速く）
+        float speed = 0.06F + 0.12F * ready;
+        for (int j = 0; j < 3; j++) {
+            float f = ((t * speed + j / 3F + ph) % 1F);
+            Vec3 rc = c.add(n.scale(r * 0.15F * (1F - f)));
+            gateRing(ps, vc, cam, rc, e1, e2, r * f, 0.06F + 0.1F * (1F - f), Mth.sin(f * Mth.PI) * open * (0.6F + 0.4F * ready), t, ph + j, 14);
+        }
+        if (ready > 0) RaijuFx.orb(ps.last(), vc, bulge.subtract(cam), r * 0.3F * ready, seed + 1, ready * open);
+        if (fire > 0) RaijuFx.orb(ps.last(), vc, c.subtract(cam), r * 0.5F * fire, seed, fire * open);
+    }
+
     private static void babylonGate(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 c, Vec3 n, float R, float open, float t, long seed, float lt, float fade) {
         if (open <= 0.01F) return;
         Vec3 ref = Math.abs(n.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
@@ -891,55 +1158,176 @@ public final class ShinkokuClient {
     }
 
     private static void rain(PoseStack ps, VertexConsumer vc, Vec3 cam, ShinkokuPlan plan, float t, float fade) {
-        float k0 = rainK(t);
-        if (t < RAIN_START - GATE_PRE - 2 || t > ShinkokuPlan.SLASH + 30) return;
-        Vec3 cc = clockCenter(plan);
-        // 魔法陣の中心から刀の切っ先へ注ぐ太い光（刀が光を受けて伸びる）
-        float u = Mth.clamp((t - ShinkokuPlan.RISE) / 14F, 0F, 1F);
-        if (t >= ShinkokuPlan.RISE && k0 > 0) {
-            Vec3 tip = plan.caster.add(0, 2.2 + 140F * (1F - (1F - u) * (1F - u)), 0);
-            glow(ps, vc, cam, cc, tip, plan.seed + 7000, 1.2F + 2.8F * k0, 0F, k0 * fade);
-            for (int j = 0; j < 3; j++) glow(ps, vc, cam, cc, tip, plan.seed + 7001 + j + (long) (t * 2), 0.25F, 4F, 0.6F * k0 * fade);
+        if (t < GATE_T || t > ShinkokuPlan.SLASH + 16) return;
+        long seed = plan.seed;
+        // 1. 光の門が空一面に並び、敵へ向きを揃えて、極細の雷を一斉に撃つ
+        float aim = Mth.clamp((t - AIM_T) / AIM_LEN, 0F, 1F);
+        aim = aim * aim * (3 - 2 * aim);
+        float closeAll = Mth.clamp(1F - (t - (VOLLEY_T + VOLLEY_LEN + 4)) / 10F, 0F, 1F);
+        float closeChain = Mth.clamp(1F - (t - ShinkokuPlan.SLASH) / 8F, 0F, 1F);
+        Vec3 bound = boundAt(plan, t);
+        for (int i = 0; i < GATE_N; i++) {
+            float ga = t - gateAppear(i);
+            if (ga < 0) continue;
+            boolean cg = isChainGate(i);
+            float open = Mth.clamp(ga / 6F, 0F, 1F) * (cg ? closeChain : closeAll);
+            if (open <= 0.01F) continue;
+            Vec3 p = gatePos(plan, i);
+            Vec3 out = p.subtract(plan.center).normalize();
+            Vec3 to = (cg && t >= CHAIN_T ? bound : gateAim(plan, i)).subtract(p).normalize();
+            Vec3 n = out.scale(1F - aim).add(to.scale(aim));
+            n = n.lengthSqr() < 1e-4 ? to : n.normalize();
+            float fire = 0F, ready = 0F;
+            for (int v = 0; v < 2; v++) {
+                float lt = t - (float) rainRay(plan, i + v * GATE_N)[0];
+                if (lt >= 0 && lt < 4) fire = Math.max(fire, 1F - lt / 4F);
+                if (lt < 0 && lt > -8) ready = Math.max(ready, 1F + lt / 8F);
+            }
+            if (t >= AIM_T) ready = Math.max(ready, 0.25F * aim);
+            if (cg && t >= CHAIN_T - 8 && t < BIND_T) ready = Math.max(ready, Mth.clamp((t - CHAIN_T + 8) / 8F, 0F, 1F));
+            lightGate(ps, vc, cam, p, n, 3.2F + (i % 3) * 0.8F, open * fade, t, seed + i * 131L, fire, ready);
         }
-        for (int k = 0; k < RAIN_N; k++) {
-            Object[] ray = rainRay(plan, k);
-            float ts = (float) ray[0];
-            float lt = t - ts;
-            Vec3 a = (Vec3) ray[1], b = (Vec3) ray[2];
-            float w = (float) ray[3];
-            // 発射口: 波打つ金の門（ゲートオブバビロン）。撃つ少し前に開き、撃った後に閉じる
-            if (lt >= -GATE_PRE && lt <= RAIN_LIFE + 4) {
-                float go = lt < 0 ? 1F - (-lt / GATE_PRE) : (lt < RAIN_LIFE - 2 ? 1F : 1F - (lt - RAIN_LIFE + 2) / 6F);
-                go = Mth.clamp(go, 0F, 1F);
-                babylonGate(ps, vc, cam, a, b.subtract(a).normalize(), 4.5F + w * 4F, go * go * (3 - 2 * go), t, plan.seed + k * 131L, lt, fade);
-            }
-            if (lt < 0 || lt > RAIN_LIFE) continue;
-            float hu = Mth.clamp(lt / RAIN_FALL, 0F, 1F);
-            hu = hu * hu;
-            float tu = Mth.clamp((lt - RAIN_FALL + 1) / (RAIN_LIFE - RAIN_FALL), 0F, 1F);
-            Vec3 head = a.add(b.subtract(a).scale(hu)), tail = a.add(b.subtract(a).scale(tu * tu));
-            float al = (lt < RAIN_LIFE - 4 ? 1F : (RAIN_LIFE - lt) / 4F) * fade;
-            glow(ps, vc, cam, tail, head, plan.seed + 7100 + k, w, 0F, al);
-            RaijuFx.bolt(ps.last(), vc, tail.subtract(cam), head.subtract(cam), plan.seed + 7200 + k + (long) (t * 2), w * 0.3F, 12, 1.2F, 1F, 1F, 0.9F, 0.6F * al);
-            // 先端: 門から撃ち出された光の刃
-            Vec3 dirv = b.subtract(a).normalize();
-            if (hu < 1F) {
-                slash(ps, vc, cam, head.subtract(dirv.scale(12 + 6 * w)), head, new Vec3(0, 1, 0), 0.9F + w, al);
-                RaijuFx.orb(ps.last(), vc, head.subtract(cam), 0.8F + w, plan.seed + 7300 + k, al);
-            }
-            // 落ちた所: 光の玉、広がる輪、跳ねる光
-            float it = lt - RAIN_FALL;
-            if (it >= 0) {
-                float ia = Mth.clamp(1F - it / 8F, 0F, 1F) * fade;
-                RaijuFx.orb(ps.last(), vc, b.add(0, 0.8, 0).subtract(cam), 1.5F + 2F * w * ia, plan.seed + 7400 + k, ia);
-                ps.pushPose();
-                ps.translate(b.x - cam.x, b.y - cam.y, b.z - cam.z);
-                RaijuFx.ring(ps.last(), vc, 1F + it * 1.6F, 0.35F, 0F, GR, GG, GB, ia);
-                RaijuFx.ring(ps.last(), vc, 0.5F + it * 0.9F, 0.2F, 0F, 1F, 1F, 0.95F, ia);
-                ps.popPose();
-                glow(ps, vc, cam, b, b.add(0, 10 * ia + 2, 0), plan.seed + 7500 + k, w * 0.8F, 0F, ia);
+        // 極細の金の雷: 一瞬で地面まで走り、地面を焦がしながら薙ぎ払っていく（必ず敵の所を通る）
+        if (t < VOLLEY_T + VOLLEY_LEN + RAIN_LIFE + 1) {
+            for (int k = 0; k < RAIN_N; k++) {
+                Object[] ray = rainRay(plan, k);
+                float lt = t - (float) ray[0];
+                if (lt < 0 || lt > RAIN_LIFE) continue;
+                Vec3 a = gatePos(plan, (int) ray[1]);
+                Vec3 g = sweepAt(ray, lt), g0 = (Vec3) ray[2];
+                float w = (float) ray[4];
+                float hu = Mth.clamp(lt / RAIN_FALL, 0F, 1F);
+                Vec3 head = a.add(g.subtract(a).scale(hu));
+                float flick = lt < RAIN_FALL ? 1F : (((int) (lt * 3F) + k) % 4 == 0 ? 0.35F : 1F);
+                float al = (lt < RAIN_LIFE - 3 ? 1F : (RAIN_LIFE - lt) / 3F) * fade * flick;
+                int segs = Math.max(8, (int) (a.distanceTo(head) / 3));
+                long sd = seed + 7100 + k * 7L + (long) (t * 4);
+                RaijuFx.bolt(ps.last(), vc, a.subtract(cam), head.subtract(cam), sd, w * 7F, segs, 2.2F, GR, GG * 0.85F, GB * 0.5F, 0.22F * al);
+                RaijuFx.bolt(ps.last(), vc, a.subtract(cam), head.subtract(cam), sd, w * 2.2F, segs, 2.2F, GR, GG, GB, 0.7F * al);
+                RaijuFx.bolt(ps.last(), vc, a.subtract(cam), head.subtract(cam), sd, w, segs, 2.2F, 1F, 1F, 0.95F, al);
+                if (hu < 1F) continue;
+                // 枝分かれ
+                java.util.Random br = new java.util.Random(sd);
+                Vec3 d = g.subtract(a);
+                for (int j = 0; j < 2; j++) {
+                    Vec3 o = a.add(d.scale(0.45 + br.nextDouble() * 0.45));
+                    Vec3 e = o.add(d.normalize().scale(4 + br.nextDouble() * 8)).add(br.nextGaussian() * 5, 0, br.nextGaussian() * 5);
+                    RaijuFx.bolt(ps.last(), vc, o.subtract(cam), e.subtract(cam), sd + 50 + j, w * 0.7F, 6, 1.2F, 1F, 0.95F, 0.7F, 0.7F * al);
+                }
+                // 地面に触れている所: バチバチと弾ける火花
+                float sa = al;
+                RaijuFx.orb(ps.last(), vc, g.add(0, 0.5, 0).subtract(cam), 1.2F + 0.4F * Mth.sin(t * 13F + k), seed + 7400 + k, sa);
+                for (int j = 0; j < 3; j++) {
+                    Vec3 sp = g.add(br.nextGaussian() * 1.2, 0.2 + br.nextDouble() * 1.5, br.nextGaussian() * 1.2);
+                    RaijuFx.bolt(ps.last(), vc, g.add(0, 0.2, 0).subtract(cam), sp.subtract(cam), sd + 70 + j, 0.04F, 3, 0.4F, 1F, 0.9F, 0.5F, sa);
+                }
+                // 焼けて赤く光る通り道（すぐに冷めていく）
+                float ta = Mth.clamp(1F - (lt - RAIN_FALL - SWEEP) / 6F, 0F, 1F) * fade;
+                if (g.distanceToSqr(g0) > 0.01) {
+                    glow(ps, vc, cam, g0.add(0, 0.12, 0), g.add(0, 0.12, 0), seed + 7500 + k, 0.35F, 0F, 0.45F * ta);
+                }
             }
         }
+
+        // 2. 雷の鎖（天の鎖）: 8 つの門から伸びて敵を縛り、宙へ吊り上げて固定する。一閃で砕け散る
+        if (t >= CHAIN_T) {
+            float shatter = Mth.clamp((t - ShinkokuPlan.SLASH) / 12F, 0F, 1F);
+            float al = (1F - shatter) * fade;
+            if (al > 0.01F) {
+                for (int j = 0; j < CHAINS; j++) {
+                    int gi = chainGate(j);
+                    Vec3 a = gatePos(plan, gi);
+                    // 体のまわりの、それぞれ違う所に絡みつく
+                    float aj = j / (float) CHAINS * Mth.TWO_PI;
+                    Vec3 anchor = bound.add(Mth.cos(aj) * 1.1, (j % 3) * 0.6 - 0.4, Mth.sin(aj) * 1.1);
+                    float ext = Mth.clamp((t - CHAIN_T - j * 0.6F) / (BIND_T - CHAIN_T), 0F, 1F);
+                    if (ext <= 0) continue;
+                    Vec3 tip = a.add(anchor.subtract(a).scale(ext * (2 - ext)));
+                    chain(ps, vc, cam, a, tip, t, seed + 8000 + j * 97L, al, shatter);
+                    if (ext < 1F) {
+                        // 伸びていく先端: 楔と光
+                        Vec3 d = tip.subtract(a).normalize();
+                        glow(ps, vc, cam, tip.subtract(d.scale(2.2)), tip, seed + 8100 + j, 0.35F, 0F, al);
+                        RaijuFx.orb(ps.last(), vc, tip.subtract(cam), 1.1F, seed + 8110 + j, al);
+                    }
+                }
+                // 縛った所: 体に巻きつく鎖と、まわりで弾ける雷
+                float wrap = Mth.clamp((t - BIND_T) / 6F, 0F, 1F);
+                if (wrap > 0) {
+                    int n = (int) (36 * wrap);
+                    Vec3 prev = null;
+                    for (int k = 0; k <= n; k++) {
+                        float u = k / 36F;
+                        float ang = u * Mth.TWO_PI * 3F + t * 0.02F;
+                        Vec3 q = bound.add(Mth.cos(ang) * 1.25, -1.0 + u * 2.6, Mth.sin(ang) * 1.25);
+                        if (prev != null) chain(ps, vc, cam, prev, q, t, seed + 8200 + k, al, shatter);
+                        prev = q;
+                    }
+                    for (int k = 0; k < 6; k++) {
+                        java.util.Random r = new java.util.Random(seed + 8300 + k + (long) (t / 2) * 31);
+                        Vec3 q0 = bound.add(r.nextGaussian() * 1.2, r.nextGaussian() * 1.4, r.nextGaussian() * 1.2);
+                        Vec3 q1 = q0.add(r.nextGaussian() * 2.0, r.nextGaussian() * 2.0, r.nextGaussian() * 2.0);
+                        RaijuFx.bolt(ps.last(), vc, q0.subtract(cam), q1.subtract(cam), seed + 8310 + k + (long) t, 0.05F, 6, 0.7F, 1F, 1F, 1F, al * wrap);
+                        RaijuFx.bolt(ps.last(), vc, q0.subtract(cam), q1.subtract(cam), seed + 8310 + k + (long) t, 0.25F, 6, 0.7F, VR, VG, VB, 0.3F * al * wrap);
+                    }
+                    float flash = Mth.clamp(1F - (t - BIND_T) / 6F, 0F, 1F);
+                    if (flash > 0) RaijuFx.orb(ps.last(), vc, bound.subtract(cam), 4F * flash + 1F, seed + 8400, flash * fade);
+                }
+            }
+        }
+    }
+
+    /**
+     * 天の鎖のような、半透明の雷の鎖（a から b へ、張りつめた一本）。
+     * 輪を交互に90°ずらしてつなぎ、まわりに雷がまとわりつく。shatter = 砕け散る具合（0〜1）
+     */
+    private static void chain(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float t, long seed, float al, float shatter) {
+        Vec3 d = b.subtract(a);
+        double len = d.length();
+        if (len < 0.3) return;
+        Vec3 dir = d.scale(1 / len);
+        Vec3 ref = Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u = dir.cross(ref).normalize(), v = dir.cross(u).normalize();
+        Matrix4f m = ps.last().pose();
+        final double L = 1.7, W = 0.75, STEP = L * 0.78, TH = 0.09;
+        int links = Math.max(1, (int) (len / STEP));
+        java.util.Random r = new java.util.Random(seed);
+        for (int k = 0; k < links; k++) {
+            Vec3 c = a.add(dir.scale(k * STEP + L * 0.5));
+            Vec3 pl = (k % 2 == 0) ? u : v, nrm = (k % 2 == 0) ? v : u;
+            if (shatter > 0) {
+                // 砕けた輪は外へ散り、回りながら消える
+                Vec3 fly = new Vec3(r.nextGaussian(), r.nextGaussian() + 0.3, r.nextGaussian()).scale(6 * shatter);
+                c = c.add(fly);
+                double rot = shatter * (r.nextDouble() * 6 - 3);
+                pl = pl.scale(Math.cos(rot)).add(dir.scale(Math.sin(rot)));
+            }
+            Vec3 prev = null;
+            int seg = 8;
+            for (int i = 0; i <= seg; i++) {
+                double th = i / (double) seg * Math.PI * 2;
+                Vec3 p = c.add(dir.scale(Math.cos(th) * L * 0.5)).add(pl.scale(Math.sin(th) * W * 0.5));
+                if (prev != null) {
+                    quadV(m, vc, cam, prev.subtract(nrm.scale(TH)), prev.add(nrm.scale(TH)), p.add(nrm.scale(TH)), p.subtract(nrm.scale(TH)),
+                            1F, 0.93F, 0.75F, 0.42F * al);
+                }
+                prev = p;
+            }
+        }
+        if (shatter > 0) return;
+        // 鎖にまとわりつく雷（短い雷があちこちで弾け、細い雷が鎖に沿って走る）
+        long fl = (long) (t / 2);
+        java.util.Random br = new java.util.Random(seed * 7 + fl * 1013);
+        int n = Math.max(2, (int) (len / 14));
+        for (int k = 0; k < n; k++) {
+            double s0 = br.nextDouble() * len, s1 = Math.min(len, s0 + 2 + br.nextDouble() * 4);
+            Vec3 q0 = a.add(dir.scale(s0)).add(u.scale(br.nextGaussian() * 0.6)).add(v.scale(br.nextGaussian() * 0.6));
+            Vec3 q1 = a.add(dir.scale(s1)).add(u.scale(br.nextGaussian() * 0.6)).add(v.scale(br.nextGaussian() * 0.6));
+            RaijuFx.bolt(ps.last(), vc, q0.subtract(cam), q1.subtract(cam), seed + fl * 17 + k, 0.04F, 5, 0.5F, 1F, 1F, 1F, al);
+            RaijuFx.bolt(ps.last(), vc, q0.subtract(cam), q1.subtract(cam), seed + fl * 17 + k, 0.2F, 5, 0.5F, VR, VG, VB, 0.3F * al);
+        }
+        int segs = Math.max(4, (int) (len / 3));
+        RaijuFx.bolt(ps.last(), vc, a.subtract(cam), b.subtract(cam), seed + fl * 31, 0.03F, segs, 0.45F, 0.9F, 0.85F, 1F, 0.55F * al);
     }
 
     // ---- 魔法陣（文字盤の面の上の2次元の図形。x, y はブロック）
@@ -1130,8 +1518,8 @@ public final class ShinkokuClient {
             if (i % 15 == 0) sun(Math.cos(a) * 25.5, Math.sin(a) * 25.5, 1.4, 8, 0, 0.25F, A * p4);
         }
         // 針（時が止まると止まる）
-        float stop = Mth.clamp(t / ShinkokuPlan.STOP, 0F, 1F);
-        double spin = (1F - stop) * t * 0.5;
+        // 初めは時を刻み、やがて狂ったように逆へ回って（巻き戻し）、止まる
+        double spin = Math.min(t, ShinkokuPlan.REW_A) * 0.5 - ShinkokuPlan.rewind(t) * Math.PI * 2 * 9;
         // 時が動き出す前、針が狂ったように逆へ回る
         float rv = t - (ShinkokuPlan.RESUME - 14);
         if (rv > 0) spin -= rv * rv * 0.06;
@@ -1448,6 +1836,577 @@ public final class ShinkokuClient {
         }
     }
 
+    // ------------------------------------------------------------------ 巨大な雷の刀身（無双の一太刀）
+
+    /** 本体の背後に顕現する雷の巨人の肩（刀はこの肩を軸に振られる） */
+    static Vec3 giantShoulder(ShinkokuPlan plan) {
+        return plan.caster.subtract(plan.fwd.scale(34)).add(0, 70, 0).add(plan.side.scale(6));
+    }
+
+    static final float GIANT_ARM = 55F;
+
+    /** 刀身の柄（巨人の手） */
+    static Vec3 bladeHilt(ShinkokuPlan plan) {
+        return giantShoulder(plan).add(riftLine(plan, -0.06F).subtract(giantShoulder(plan)).normalize().scale(GIANT_ARM));
+    }
+
+    /** 亀裂の線の上の点（u = 0 が空の端、1 が大地の側。範囲外は線を延ばした所） */
+    static Vec3 riftLine(ShinkokuPlan plan, float u) {
+        return plan.riftA.add(plan.riftB.subtract(plan.riftA).scale(u));
+    }
+
+    /** 振りの進み具合 0〜1（掲げている間は少し後ろへ引いて溜める） */
+    static float swingU(float t) {
+        float st = t - ShinkokuPlan.SLASH;
+        if (st < 0) {
+            float wind = Mth.clamp((t - (ShinkokuPlan.SLASH - 8)) / 8F, 0F, 1F);
+            return -0.04F - 0.06F * wind * wind;
+        }
+        float u = Mth.clamp(st / 5F, 0F, 1F);
+        return -0.1F + 1.1F * (1F - (1F - u) * (1F - u) * (1F - u));
+    }
+
+    private static void giantBladeFx(PoseStack ps, VertexConsumer vc, Vec3 cam, ShinkokuPlan plan, float t, float fade) {
+        float rt = t - ShinkokuPlan.RISE;
+        float st = t - ShinkokuPlan.SLASH;
+        if (rt < 0 || st > 22) return;
+        long seed = plan.seed;
+        Vec3 S = giantShoulder(plan);
+        Vec3 A = plan.riftA, B = plan.riftB;
+        Vec3 N = A.subtract(S).cross(B.subtract(S)).normalize();
+        float L = (float) Math.max(A.distanceTo(S), B.distanceTo(S)) * 1.1F - GIANT_ARM;
+        // 顕現（柄から切っ先へ伸びる）
+        float grow = Mth.clamp(rt / 12F, 0F, 1F);
+        grow = 1F - (1F - grow) * (1F - grow);
+        // 振り抜いた後は砕けて消える
+        float gone = st < 6 ? 1F : Mth.clamp(1F - (st - 6) / 14F, 0F, 1F);
+        float al = fade * gone;
+        if (al <= 0.01F) return;
+        float u = swingU(t);
+        Vec3 dir = riftLine(plan, u).subtract(S).normalize();
+        Vec3 sw = B.subtract(A);
+        Vec3 edge = sw.subtract(dir.scale(sw.dot(dir))).normalize(); // 刃の向き（振る方向）
+        Vec3 H = S.add(dir.scale(GIANT_ARM)); // 巨人の手（柄）
+        // 巨人の腕（肩から手へ。少し肘を曲げて）
+        float armA = Mth.clamp(rt / 10F, 0F, 1F) * al;
+        Vec3 elbow = S.add(dir.scale(GIANT_ARM * 0.5)).subtract(edge.scale(7)).add(N.scale(3));
+        giantArm(ps, vc, cam, S, elbow, 9F, 7.5F, t, seed + 50, armA);
+        giantArm(ps, vc, cam, elbow, H, 7.5F, 6F, t, seed + 60, armA);
+        RaijuFx.orb(ps.last(), vc, H.subtract(cam), 5F, seed + 72, 0.5F * armA);
+        giantAura(ps, vc, cam, plan, S, elbow, H, t, seed, armA);
+        // 振り抜いた跡に広がる光の扇
+        if (st >= 0 && st < 12) {
+            Matrix4f m = ps.last().pose();
+            float u0 = Math.max(-0.1F, u - 0.35F);
+            int n = 18;
+            Vec3 prev = null;
+            float fa = Mth.clamp(1F - st / 12F, 0F, 1F) * fade;
+            for (int k = 0; k <= n; k++) {
+                float uu = u0 + (u - u0) * k / n;
+                Vec3 q = S.add(riftLine(plan, uu).subtract(S).normalize().scale(L + GIANT_ARM));
+                if (prev != null) tri(m, vc, cam, H, prev, q, VR, VG, VB, 0F, 0.28F * fa * k / n);
+                prev = q;
+            }
+        }
+        // 刀が通った所に、空間の切れ目が残る（亀裂が開く前触れ）
+        if (st >= 0) {
+            float cu = Mth.clamp(u, 0F, 1F);
+            float ca = Mth.clamp(1F - (st - 6) / 6F, 0F, 1F) * fade;
+            if (cu > 0.01F && ca > 0.01F) {
+                slash(ps, vc, cam, A, riftLine(plan, cu), plan.fwd, 2.6F, ca);
+                slash(ps, vc, cam, A, riftLine(plan, cu), plan.fwd.scale(-1), 1.2F, 0.7F * ca);
+            }
+        }
+        giantBlade(ps, vc, cam, H, dir, edge, N, L * grow, t, seed, al, st >= 0 && st < 4 ? 1F : 0F, st > 6 ? (st - 6) / 14F : 0F);
+    }
+
+    /** 巨人の姿勢 {肩, 肘, 手, 刀の向き, 刃の向き, 面の向き} と見え方。描かない時は null */
+    private static Vec3[] giantPose(ShinkokuPlan plan, float t) {
+        Vec3 S = giantShoulder(plan);
+        Vec3 A = plan.riftA, B = plan.riftB;
+        Vec3 N = A.subtract(S).cross(B.subtract(S)).normalize();
+        Vec3 dir = riftLine(plan, swingU(t)).subtract(S).normalize();
+        Vec3 sw = B.subtract(A);
+        Vec3 edge = sw.subtract(dir.scale(sw.dot(dir))).normalize();
+        Vec3 H = S.add(dir.scale(GIANT_ARM));
+        Vec3 elbow = S.add(dir.scale(GIANT_ARM * 0.5)).subtract(edge.scale(7)).add(N.scale(3));
+        return new Vec3[] {S, elbow, H, dir, edge, N};
+    }
+
+    /** 巨人の鎧（黒鉄の荒々しい甲冑）。棘の生えた重ね板の肩当て、重ね板の上腕、棘付きの肘当て、刃のひれ付きの籠手、爪の拳 */
+    private static void giantArmor(PoseStack ps, VertexConsumer vc, Vec3 cam, ShinkokuPlan plan, float t, float fade) {
+        float rt = t - ShinkokuPlan.RISE, st = t - ShinkokuPlan.SLASH;
+        if (rt < 0 || st > 22) return;
+        float gone = st < 6 ? 1F : Mth.clamp(1F - (st - 6) / 14F, 0F, 1F);
+        float a = Mth.clamp(rt / 10F, 0F, 1F) * gone * fade;
+        if (a <= 0.01F) return;
+        Vec3[] g = giantPose(plan, t);
+        Vec3 S = g[0], E = g[1], H = g[2], dir = g[3], edge = g[4], N = g[5];
+        Vec3 up = new Vec3(0, 1, 0), out = edge.scale(-1);
+        Vec3 ua = E.subtract(S).normalize(), fa = H.subtract(E).normalize();
+        double ul = E.distanceTo(S), fl = H.distanceTo(E);
+        Matrix4f m = ps.last().pose();
+        float al = a;
+        float[] IRON = {0.1F, 0.09F, 0.13F}, PLATE = {0.17F, 0.15F, 0.21F}, SPIKE = {0.14F, 0.12F, 0.17F}, MAIL = {0.07F, 0.06F, 0.09F};
+
+        // 下地（筋肉のふくらみ、黒い鎖帷子）
+        armorTube(m, vc, cam, S, E, 8.5F, 7F, 0.15F, al, MAIL[0], MAIL[1], MAIL[2]);
+        armorTube(m, vc, cam, E, H.subtract(dir.scale(2)), 7F, 5.5F, 0.12F, al, MAIL[0], MAIL[1], MAIL[2]);
+
+        // 肩当て: 丸い肩と、下へ広がるぎざぎざの重ね板 4 段、後ろへ反る角
+        armorSphere(m, vc, cam, S, 9F, al, MAIL[0], MAIL[1], MAIL[2]);
+        Vec3 pc = up.add(out.scale(0.7)).normalize();
+        dome(m, vc, cam, S.subtract(ua.scale(2)), pc, 12.5F, 80, al, IRON);
+        // 肩から腕へ流れ落ちる重ね板（上と外側だけを覆う殻、縁はぎざぎざ）
+        for (int k = 0; k < 5; k++) {
+            double c0 = -3 + k * 4.2;
+            float r0 = 14.5F - k * 0.9F;
+            lameArc(m, vc, cam, S.add(ua.scale(c0)), ua, 6, r0, r0 + 3F, 7, 2.6, pc, Math.toRadians(115 - k * 6), al, k % 2 == 0 ? PLATE : IRON);
+        }
+        // 肩の頂の鋸刃の鶏冠
+        Vec3 crest0 = S.subtract(ua.scale(4)).add(pc.scale(12)), crestD = ua;
+        for (int k = 0; k < 6; k++) {
+            Vec3 r0 = crest0.add(crestD.scale(k * 4.2)).subtract(pc.scale(k * 0.35)), r1 = r0.add(crestD.scale(4.2));
+            Vec3 tip = r0.add(pc.scale(7 - k * 0.7)).subtract(crestD.scale(3.5));
+            fin(m, vc, cam, r0, r1, tip, crestD.cross(pc).normalize(), 0.8F, al, SPIKE);
+        }
+        // 後ろへ反る角
+        double[][] horns = {{1, 0.6, 0.55, 24}, {1, 0.6, -0.55, 24}, {0.4, 1, 0.75, 18}, {0.4, 1, -0.75, 18}, {0.1, 1, 0, 15}};
+        for (double[] h : horns) {
+            Vec3 d = up.scale(h[0]).add(out.scale(h[1])).add(N.scale(h[2])).normalize();
+            Vec3 d2 = d.add(ua.scale(-0.9)).normalize();
+            horn(m, vc, cam, S.add(d.scale(12)), d, d2, (float) h[3], 3.2F, al, SPIKE);
+        }
+
+        // 上腕の重ね板
+        for (int k = 0; k < 3; k++) {
+            double f = 0.32 + k * 0.2;
+            lame(m, vc, cam, S.add(ua.scale(ul * f)), ua, ul * 0.2, 8.8F - k * 0.4F, 9.8F - k * 0.4F, 8, 1.6, al, PLATE);
+        }
+
+        // 肘当て: 尖った肘と外へ突き出す棘
+        armorSphere(m, vc, cam, E, 8F, al, PLATE[0], PLATE[1], PLATE[2]);
+        Vec3 eo = out.scale(1).subtract(fa.scale(0.35)).normalize();
+        horn(m, vc, cam, E.add(eo.scale(6.5)), eo, eo.subtract(ua.scale(0.5)).normalize(), 23F, 3.8F, al, SPIKE);
+        for (int sgn = -1; sgn <= 1; sgn += 2) {
+            Vec3 d = eo.add(N.scale(0.7 * sgn)).normalize();
+            horn(m, vc, cam, E.add(d.scale(6.5)), d, d.subtract(ua.scale(0.4)).normalize(), 12F, 2.4F, al, SPIKE);
+        }
+
+        // 籠手: ぎざぎざの重ね板 4 枚と、外側に後ろへ流れる刃のひれ
+        for (int k = 0; k < 4; k++) {
+            double f = 0.1 + k * 0.19;
+            lame(m, vc, cam, E.add(fa.scale(fl * f)), fa, fl * 0.2, 7.6F - k * 0.45F, 8.6F - k * 0.45F, 10, 1.7, al, PLATE);
+        }
+        for (int k = 0; k < 3; k++) {
+            double f = 0.18 + k * 0.22;
+            Vec3 r0 = E.add(fa.scale(fl * f)).add(out.scale(7.5 - k * 0.4)), r1 = r0.add(fa.scale(fl * 0.17));
+            Vec3 tip = r0.add(out.scale(12 - k * 1.5)).subtract(fa.scale(8));
+            fin(m, vc, cam, r0, r1, tip, N, 0.9F, al, SPIKE);
+        }
+        // 手首の袖口
+        lame(m, vc, cam, H.subtract(fa.scale(8)), fa, 4.5, 6.6F, 8.2F, 10, 1.6, al, PLATE);
+
+        // 拳: 柄を握る指（爪の先）と拳の棘
+        armorBox(m, vc, cam, H, dir, edge, N, 5F, 4.3F, 4.3F, al, IRON[0], IRON[1], IRON[2]);
+        for (int i = 0; i < 4; i++) {
+            Vec3 hc = H.add(dir.scale((i - 1.5) * 2.5));
+            Vec3 prev = null;
+            for (int s = 0; s <= 4; s++) {
+                double th = s / 4.0 * Math.PI * 0.95;
+                Vec3 p = hc.add(out.scale(Math.cos(th) * 5.6)).add(N.scale(Math.sin(th) * 5.6));
+                if (prev != null) armorTube(m, vc, cam, prev, p, 1.45F, 1.35F, 0F, al, PLATE[0], PLATE[1], PLATE[2]);
+                prev = p;
+            }
+            Vec3 tan = edge.scale(1).add(N.scale(-0.25)).normalize();
+            horn(m, vc, cam, prev, tan, tan.add(N.scale(-0.8)).normalize(), 3.4F, 1.3F, al, SPIKE);
+            Vec3 kn = hc.add(out.scale(6.2));
+            horn(m, vc, cam, kn, out, out.add(fa.scale(-0.3)).normalize(), 4.2F, 1.2F, al, SPIKE);
+        }
+    }
+
+    /** 重ね板: c から axis の方へ長さ len、太さ rTop→rBot に広がり、下の縁がぎざぎざ（teeth 本、長さ tooth）。縁の厚みも描く */
+    private static void lame(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 c, Vec3 axis, double len, float rTop, float rBot,
+                             int teeth, double tooth, float al, float[] col) {
+        Vec3 ref = Math.abs(axis.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u = axis.cross(ref).normalize(), v = axis.cross(u).normalize();
+        int n = teeth * 2;
+        Vec3 cb = c.add(axis.scale(len));
+        for (int i = 0; i < n; i++) {
+            double t0 = i / (double) n * Math.PI * 2, t1 = (i + 1) / (double) n * Math.PI * 2;
+            Vec3 d0 = u.scale(Math.cos(t0)).add(v.scale(Math.sin(t0))), d1 = u.scale(Math.cos(t1)).add(v.scale(Math.sin(t1)));
+            double e0 = i % 2 == 0 ? tooth : 0, e1 = (i + 1) % 2 == 0 ? tooth : 0;
+            Vec3 a0 = c.add(d0.scale(rTop)), a1 = c.add(d1.scale(rTop));
+            Vec3 b0 = cb.add(axis.scale(e0)).add(d0.scale(rBot)), b1 = cb.add(axis.scale(e1)).add(d1.scale(rBot));
+            Vec3 nrm = d0.add(d1).normalize().scale(len).add(axis.scale(-(rBot - rTop))).normalize();
+            shadedQuad(m, vc, cam, a0, a1, b1, b0, nrm, col[0], col[1], col[2], al);
+            // 縁の厚み（少し明るい）
+            Vec3 i0 = b0.subtract(d0.scale(rBot * 0.12)), i1 = b1.subtract(d1.scale(rBot * 0.12));
+            shadedQuad(m, vc, cam, b0, b1, i1, i0, axis, col[0] * 1.6F, col[1] * 1.6F, col[2] * 1.6F, al);
+        }
+    }
+
+    /** 一部だけを覆う重ね板（cdir を中心に ±half の弧） */
+    private static void lameArc(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 c, Vec3 axis, double len, float rTop, float rBot,
+                                int teeth, double tooth, Vec3 cdir, double half, float al, float[] col) {
+        Vec3 u = cdir.subtract(axis.scale(cdir.dot(axis))).normalize(), v = axis.cross(u).normalize();
+        int n = teeth * 2;
+        Vec3 cb = c.add(axis.scale(len));
+        for (int i = 0; i < n; i++) {
+            double t0 = -half + 2 * half * i / n, t1 = -half + 2 * half * (i + 1) / n;
+            Vec3 d0 = u.scale(Math.cos(t0)).add(v.scale(Math.sin(t0))), d1 = u.scale(Math.cos(t1)).add(v.scale(Math.sin(t1)));
+            double e0 = i % 2 == 0 ? tooth : 0, e1 = (i + 1) % 2 == 0 ? tooth : 0;
+            Vec3 a0 = c.add(d0.scale(rTop)), a1 = c.add(d1.scale(rTop));
+            Vec3 b0 = cb.add(axis.scale(e0)).add(d0.scale(rBot)), b1 = cb.add(axis.scale(e1)).add(d1.scale(rBot));
+            Vec3 nrm = d0.add(d1).normalize().scale(len).add(axis.scale(-(rBot - rTop))).normalize();
+            shadedQuad(m, vc, cam, a0, a1, b1, b0, nrm, col[0], col[1], col[2], al);
+            Vec3 i0 = b0.subtract(d0.scale(rBot * 0.1)), i1 = b1.subtract(d1.scale(rBot * 0.1));
+            shadedQuad(m, vc, cam, b0, b1, i1, i0, axis, col[0] * 1.7F, col[1] * 1.7F, col[2] * 1.7F, al);
+        }
+    }
+
+    /** pole を頂点とする球の一部（頂点から maxDeg 度まで） */
+    private static void dome(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 c, Vec3 pole, float R, double maxDeg, float al, float[] col) {
+        Vec3 ref = Math.abs(pole.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u = pole.cross(ref).normalize(), v = pole.cross(u).normalize();
+        int la = 7, lo = 18;
+        double mx = Math.toRadians(maxDeg);
+        for (int i = 0; i < la; i++) {
+            double p0 = mx * i / la, p1 = mx * (i + 1) / la;
+            for (int j = 0; j < lo; j++) {
+                double q0 = Math.PI * 2 * j / lo, q1 = Math.PI * 2 * (j + 1) / lo;
+                Vec3 a = domeV(pole, u, v, p0, q0), b = domeV(pole, u, v, p0, q1), cc = domeV(pole, u, v, p1, q1), d = domeV(pole, u, v, p1, q0);
+                shadedQuad(m, vc, cam, c.add(a.scale(R)), c.add(b.scale(R)), c.add(cc.scale(R)), c.add(d.scale(R)), a.add(cc).normalize(), col[0], col[1], col[2], al);
+            }
+        }
+    }
+
+    private static Vec3 domeV(Vec3 pole, Vec3 u, Vec3 v, double p, double q) {
+        return pole.scale(Math.cos(p)).add(u.scale(Math.sin(p) * Math.cos(q))).add(v.scale(Math.sin(p) * Math.sin(q)));
+    }
+
+    /** 反った角: base から d の方へ、途中で d2 へ曲がる。根元の太さ r */
+    private static void horn(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 base, Vec3 d, Vec3 d2, float len, float r, float al, float[] col) {
+        Vec3 mid = base.add(d.scale(len * 0.55)), tip = mid.add(d2.scale(len * 0.45));
+        cone(m, vc, cam, base, mid, d, r, r * 0.5F, al, col);
+        cone(m, vc, cam, mid, tip, d2, r * 0.5F, 0F, al, col);
+    }
+
+    private static void cone(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, Vec3 ax, float ra, float rb, float al, float[] col) {
+        Vec3 ref = Math.abs(ax.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u = ax.cross(ref).normalize(), v = ax.cross(u).normalize();
+        double len = b.distanceTo(a);
+        int n = 7;
+        for (int i = 0; i < n; i++) {
+            double t0 = i / (double) n * Math.PI * 2, t1 = (i + 1) / (double) n * Math.PI * 2;
+            Vec3 d0 = u.scale(Math.cos(t0)).add(v.scale(Math.sin(t0))), d1 = u.scale(Math.cos(t1)).add(v.scale(Math.sin(t1)));
+            Vec3 nrm = d0.add(d1).normalize().scale(len).add(ax.scale(ra - rb)).normalize();
+            shadedQuad(m, vc, cam, a.add(d0.scale(ra)), a.add(d1.scale(ra)), b.add(d1.scale(rb)), b.add(d0.scale(rb)), nrm, col[0], col[1], col[2], al);
+        }
+    }
+
+    /** 刃のひれ: 根元 r0-r1 から先端 tip への三角の板（厚み th、面の向き nf） */
+    private static void fin(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 r0, Vec3 r1, Vec3 tip, Vec3 nf, float th, float al, float[] col) {
+        Vec3 o = nf.scale(th);
+        shadedQuad(m, vc, cam, r0.add(o), r1.add(o), tip, tip, nf, col[0], col[1], col[2], al);
+        shadedQuad(m, vc, cam, r0.subtract(o), r1.subtract(o), tip, tip, nf.scale(-1), col[0], col[1], col[2], al);
+        Vec3 e = tip.subtract(r1).cross(nf).normalize();
+        shadedQuad(m, vc, cam, r1.add(o), r1.subtract(o), tip, tip, e, col[0] * 1.8F, col[1] * 1.8F, col[2] * 1.8F, al);
+    }
+
+    private static final Vec3 SUN = new Vec3(0.3, 1, -0.4).normalize();
+
+    /** 陰影を付けた色の四角（nrm = 面の向き） */
+    private static void shadedQuad(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, Vec3 c, Vec3 d, Vec3 nrm,
+                                   float r, float g, float bl, float al) {
+        float k = 0.3F + 0.7F * (float) Math.max(0, nrm.dot(SUN));
+        Vec3 mid = a.add(c).scale(0.5);
+        Vec3 V = cam.subtract(mid).normalize();
+        float nv = (float) nrm.dot(V);
+        Vec3 n2 = nv < 0 ? nrm.scale(-1) : nrm;
+        float rim = 1F - Math.abs(nv);
+        rim = rim * rim * rim;
+        float sp = (float) Math.pow(Math.max(0, n2.dot(SUN.add(V).normalize())), 24) * 0.75F;
+        float cr = r * k + VR * 0.45F * rim + sp * 0.8F, cg = g * k + VG * 0.45F * rim + sp * 0.75F, cb = bl * k + VB * 0.45F * rim + sp * 0.95F;
+        Vec3[] q = {a, b, c, d};
+        for (Vec3 v : q) vc.vertex(m, (float) (v.x - cam.x), (float) (v.y - cam.y), (float) (v.z - cam.z)).color(Math.min(1F, cr), Math.min(1F, cg), Math.min(1F, cb), al).endVertex();
+    }
+
+    private static void armorTube(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float ra, float rb, float bulge, float al, float r, float g, float bl) {
+        Vec3 ax = b.subtract(a);
+        double len = ax.length();
+        if (len < 1e-3) return;
+        Vec3 dir = ax.scale(1 / len);
+        Vec3 ref = Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u = dir.cross(ref).normalize(), v = dir.cross(u).normalize();
+        int n = 16, seg = 5;
+        for (int j = 0; j < seg; j++) {
+            float f0 = j / (float) seg, f1 = (j + 1) / (float) seg;
+            float r0 = (ra + (rb - ra) * f0) * (1F + bulge * Mth.sin(f0 * Mth.PI)), r1 = (ra + (rb - ra) * f1) * (1F + bulge * Mth.sin(f1 * Mth.PI));
+            Vec3 c0 = a.add(ax.scale(f0)), c1 = a.add(ax.scale(f1));
+            for (int i = 0; i < n; i++) {
+                double t0 = i / (double) n * Math.PI * 2, t1 = (i + 1) / (double) n * Math.PI * 2;
+                Vec3 d0 = u.scale(Math.cos(t0)).add(v.scale(Math.sin(t0))), d1 = u.scale(Math.cos(t1)).add(v.scale(Math.sin(t1)));
+                Vec3 nrm = d0.add(d1).normalize();
+                shadedQuad(m, vc, cam, c0.add(d0.scale(r0)), c0.add(d1.scale(r0)), c1.add(d1.scale(r1)), c1.add(d0.scale(r1)), nrm, r, g, bl, al);
+            }
+        }
+    }
+
+    private static void armorSphere(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 c, float R, float al, float r, float g, float bl) {
+        int la = 10, lo = 16;
+        for (int i = 0; i < la; i++) {
+            double p0 = -Math.PI / 2 + Math.PI * i / la, p1 = -Math.PI / 2 + Math.PI * (i + 1) / la;
+            for (int j = 0; j < lo; j++) {
+                double q0 = Math.PI * 2 * j / lo, q1 = Math.PI * 2 * (j + 1) / lo;
+                Vec3 a = sph(p0, q0), b = sph(p0, q1), cc = sph(p1, q1), d = sph(p1, q0);
+                shadedQuad(m, vc, cam, c.add(a.scale(R)), c.add(b.scale(R)), c.add(cc.scale(R)), c.add(d.scale(R)), a.add(cc).normalize(), r, g, bl, al);
+            }
+        }
+    }
+
+    private static Vec3 sph(double p, double q) {
+        return new Vec3(Math.cos(p) * Math.cos(q), Math.sin(p), Math.cos(p) * Math.sin(q));
+    }
+
+    private static void armorBox(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 c, Vec3 x, Vec3 y, Vec3 z, float hx, float hy, float hz,
+                                 float al, float r, float g, float bl) {
+        Vec3 X = x.scale(hx), Y = y.scale(hy), Z = z.scale(hz);
+        Vec3[][] faces = {{X, Y, Z}, {X.scale(-1), Y, Z}, {Y, Z, X}, {Y.scale(-1), Z, X}, {Z, X, Y}, {Z.scale(-1), X, Y}};
+        for (Vec3[] f : faces) {
+            Vec3 o = c.add(f[0]);
+            shadedQuad(m, vc, cam, o.subtract(f[1]).subtract(f[2]), o.add(f[1]).subtract(f[2]), o.add(f[1]).add(f[2]), o.subtract(f[1]).add(f[2]),
+                    f[0].normalize(), r, g, bl, al);
+        }
+    }
+
+    private static final net.minecraft.resources.ResourceLocation TITLE_JA = new net.minecraft.resources.ResourceLocation(Katanacraft.MODID, "textures/gui/shinkoku_title_ja.png");
+    private static final net.minecraft.resources.ResourceLocation TITLE_EN = new net.minecraft.resources.ResourceLocation(Katanacraft.MODID, "textures/gui/shinkoku_title_en.png");
+    private static final float TITLE_LEN = 42F;
+    /** 文字と文字の境目（画像の横 0〜1） */
+    private static final float[] SPLIT_JA = {0.25F, 0.495F, 0.789F};
+    private static final float[] SPLIT_EN = {0.088F, 0.159F, 0.205F, 0.29F, 0.373F, 0.448F, 0.53F, 0.61F, 0.647F, 0.72F, 0.798F, 0.861F, 0.941F};
+
+    private static void drawTitle(net.minecraft.client.gui.GuiGraphics g, int w, int h, float tt) {
+        Minecraft mc = Minecraft.getInstance();
+        boolean ja = mc.getLanguageManager().getSelected().startsWith("ja");
+        net.minecraft.resources.ResourceLocation tex = ja ? TITLE_JA : TITLE_EN;
+        float tw = ja ? 1087F : 1631F, th = ja ? 368F : 230F;
+        float dh = h * (ja ? 0.2F : 0.11F), dw = dh * tw / th;
+        if (dw > w * 0.86F) { dh *= w * 0.86F / dw; dw = w * 0.86F; }
+        // 書き下ろした直後に少し大きく、すっと落ち着く
+        float settle = Mth.clamp(tt / 6F, 0F, 1F);
+        float sc = 1F + 0.06F * (1F - settle) * (1F - settle);
+        dw *= sc; dh *= sc;
+        float x0 = w / 2F - dw / 2F, y0 = h * 0.72F - dh / 2F;
+        float reveal = Mth.clamp(tt / 5F, 0F, 1F), soft = 0.18F;
+
+        mc.getTextureManager().getTexture(tex).setFilter(true, false);
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.defaultBlendFunc();
+        com.mojang.blaze3d.systems.RenderSystem.setShader(net.minecraft.client.renderer.GameRenderer::getPositionTexColorShader);
+        com.mojang.blaze3d.systems.RenderSystem.setShaderTexture(0, tex);
+        Matrix4f m = g.pose().last().pose();
+        com.mojang.blaze3d.vertex.BufferBuilder bb = com.mojang.blaze3d.vertex.Tesselator.getInstance().getBuilder();
+        bb.begin(com.mojang.blaze3d.vertex.VertexFormat.Mode.QUADS, com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX_COLOR);
+        int cols = 56, rows = 14;
+        float cw = dw / cols, ch = dh / rows;
+        // 一文字ずつ、ゆっくり漂う（台本の時刻で動くので、スローの間は揺れもゆっくりになる）
+        float[] split = ja ? SPLIT_JA : SPLIT_EN;
+        int nc = split.length + 1;
+        float[] fx = new float[nc], fy = new float[nc], fa = new float[nc], ccx = new float[nc];
+        float amp = Mth.clamp(tt / 8F, 0F, 1F);
+        for (int k = 0; k < nc; k++) {
+            float l = k == 0 ? 0F : split[k - 1], r = k == nc - 1 ? 1F : split[k];
+            ccx[k] = x0 + (l + r) / 2F * dw;
+            fy[k] = Mth.sin(tt * 0.09F + k * 1.3F) * dh * 0.04F * amp;
+            fx[k] = Mth.sin(tt * 0.05F + k * 2.7F) * dh * 0.015F * amp;
+            fa[k] = Mth.sin(tt * 0.07F + k * 1.9F) * 0.05F * amp;
+        }
+        float ccy = y0 + dh / 2F;
+        for (int j = 0; j < rows; j++) {
+            for (int i = 0; i < cols; i++) {
+                float u0 = i / (float) cols, u1 = (i + 1) / (float) cols, v0 = j / (float) rows, v1 = (j + 1) / (float) rows;
+                // 左から右へ書き下ろす
+                float xn = (i + 0.5F) / cols;
+                float a = Mth.clamp((reveal * (1F + soft) - xn) / soft, 0F, 1F);
+                if (a <= 0.003F) continue;
+                float cx0 = x0 + i * cw, cx1 = cx0 + cw, cy0 = y0 + j * ch, cy1 = cy0 + ch;
+                // 下から上へ洗い流される: 墨が上へ流れて伸び、薄れていく
+                float yn = 1F - (j + 0.5F) / rows;
+                float rnd = (float) (((i * 73856093L) ^ (j * 19349663L)) & 1023) / 1023F;
+                float start = 24F + yn * 7F + rnd * 3F;
+                float p = Mth.clamp((tt - start) / 7F, 0F, 1F);
+                if (p > 0) {
+                    float up = (float) Math.pow(p, 1.5) * dh * 0.9F;
+                    float wob = Mth.sin(p * 6F + i * 0.7F) * p * cw * 0.6F;
+                    cx0 += wob; cx1 += wob;
+                    cy0 -= up + p * ch * 3F;
+                    cy1 -= up * 0.7F;
+                    a *= (float) Math.pow(1F - p, 1.6);
+                    if (a <= 0.003F) continue;
+                }
+                int k = 0;
+                while (k < split.length && xn > split[k]) k++;
+                float co = Mth.cos(fa[k]), si = Mth.sin(fa[k]);
+                float[][] q = {{cx0, cy1, u0, v1}, {cx1, cy1, u1, v1}, {cx1, cy0, u1, v0}, {cx0, cy0, u0, v0}};
+                for (float[] v : q) {
+                    float rx = v[0] - ccx[k], ry = v[1] - ccy;
+                    float px = ccx[k] + rx * co - ry * si + fx[k], py = ccy + rx * si + ry * co + fy[k];
+                    bb.vertex(m, px, py, 0).uv(v[2], v[3]).color(1F, 1F, 1F, a).endVertex();
+                }
+            }
+        }
+        com.mojang.blaze3d.vertex.BufferUploader.drawWithShader(bb.end());
+        com.mojang.blaze3d.systems.RenderSystem.disableBlend();
+    }
+
+    /** 巨人のまわりの雷気: 紫の光の衣、肩と腕から弾ける放電、地面へ落ちる雷、舞い上がる光の粒 */
+    private static void giantAura(PoseStack ps, VertexConsumer vc, Vec3 cam, ShinkokuPlan plan, Vec3 S, Vec3 E, Vec3 H, float t, long seed, float al) {
+        if (al <= 0.01F) return;
+        PoseStack.Pose pose = ps.last();
+        float pulse = 0.85F + 0.15F * Mth.sin(t * 1.7F);
+        // 光の衣（肩・肘・腕の中ほどに大きな紫の光）
+        RaijuFx.orb(pose, vc, S.subtract(cam), 30F * pulse, seed + 90, 0.32F * al);
+        RaijuFx.orb(pose, vc, S.add(E).scale(0.5).subtract(cam), 20F * pulse, seed + 91, 0.24F * al);
+        RaijuFx.orb(pose, vc, E.subtract(cam), 16F * pulse, seed + 92, 0.26F * al);
+        RaijuFx.orb(pose, vc, E.add(H).scale(0.5).subtract(cam), 15F * pulse, seed + 93, 0.22F * al);
+        RaijuFx.orb(pose, vc, H.subtract(cam), 13F * pulse, seed + 94, 0.3F * al);
+        long fl = (long) (t * 2.5F);
+        java.util.Random r = new java.util.Random(seed * 13 + fl * 977);
+        // 肩と腕から外へ弾ける放電
+        for (int k = 0; k < 14; k++) {
+            double f = r.nextDouble();
+            Vec3 base = f < 0.4 ? S.add(rnd(r).scale(16)) : f < 0.7 ? S.add(E.subtract(S).scale(r.nextDouble())).add(rnd(r).scale(9))
+                    : E.add(H.subtract(E).scale(r.nextDouble())).add(rnd(r).scale(8));
+            Vec3 tip = base.add(rnd(r).scale(10 + r.nextDouble() * 16)).add(0, 4, 0);
+            RaijuFx.bolt(pose, vc, base.subtract(cam), tip.subtract(cam), seed + fl * 31 + k, 0.12F, 8, 1.6F, 1F, 1F, 1F, al);
+            RaijuFx.bolt(pose, vc, base.subtract(cam), tip.subtract(cam), seed + fl * 31 + k, 0.7F, 8, 1.6F, VR, VG, VB, 0.45F * al);
+        }
+        // 肩と拳を結ぶ太い放電
+        for (int k = 0; k < 2; k++) {
+            RaijuFx.bolt(pose, vc, S.add(0, 6, 0).subtract(cam), H.subtract(cam), seed + fl * 7 + k * 3, 0.2F, 14, 3F, 1F, 1F, 1F, 0.9F * al);
+            RaijuFx.bolt(pose, vc, S.add(0, 6, 0).subtract(cam), H.subtract(cam), seed + fl * 7 + k * 3, 1.1F, 14, 3F, VR, VG, VB, 0.4F * al);
+        }
+        // 地面へ落ちる雷（振り下ろす前の溜め）
+        if (t < ShinkokuPlan.SLASH) {
+            for (int k = 0; k < 3; k++) {
+                if (r.nextInt(3) != 0) continue;
+                Vec3 from = S.add(E.subtract(S).scale(r.nextDouble() * 2));
+                Vec3 to = new Vec3(from.x + r.nextGaussian() * 18, plan.center.y, from.z + r.nextGaussian() * 18);
+                RaijuFx.bolt(pose, vc, from.subtract(cam), to.subtract(cam), seed + fl * 53 + k, 0.25F, 18, 4F, 1F, 1F, 1F, al);
+                RaijuFx.bolt(pose, vc, from.subtract(cam), to.subtract(cam), seed + fl * 53 + k, 1.4F, 18, 4F, VR, VG, VB, 0.35F * al);
+                RaijuFx.orb(pose, vc, to.subtract(cam), 4F, seed + fl + k, 0.6F * al);
+            }
+        }
+        // 舞い上がる光の粒
+        java.util.Random q = new java.util.Random(seed * 5 + 11);
+        for (int k = 0; k < 40; k++) {
+            float life = 14F + q.nextFloat() * 10F, ph = q.nextFloat() * life;
+            float age = (t + ph) % life;
+            Vec3 b0 = S.add(H.subtract(S).scale(q.nextDouble())).add(rnd(q).scale(12));
+            Vec3 pp = b0.add(0, age * 1.3, 0).add(Mth.sin(age * 0.5F + k) * 2, 0, Mth.cos(age * 0.4F + k) * 2);
+            float fa = Mth.sin(age / life * Mth.PI);
+            RaijuFx.orb(pose, vc, pp.subtract(cam), 0.9F, seed + k, 0.8F * fa * al);
+        }
+    }
+
+    private static Vec3 rnd(java.util.Random r) {
+        return new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize();
+    }
+
+    /** 巨人の腕の一節（a から b へ、太さ ra→rb）: 半透明の紫の筒、光る輪郭、鎧の帯、まとわりつく雷 */
+    private static void giantArm(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float ra, float rb, float t, long seed, float al) {
+        if (al <= 0.01F) return;
+        Matrix4f m = ps.last().pose();
+        Vec3 ax = b.subtract(a);
+        double len = ax.length();
+        Vec3 dir = ax.scale(1 / len);
+        Vec3 ref = Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
+        Vec3 u = dir.cross(ref).normalize(), v = dir.cross(u).normalize();
+        // 光る輪郭（カメラから見た縁）
+        Vec3 mid = a.add(ax.scale(0.5));
+        Vec3 side = dir.cross(cam.subtract(mid).normalize()).normalize();
+        glow(ps, vc, cam, a.add(side.scale(ra * 1.25)), b.add(side.scale(rb * 1.25)), seed, 0.5F, 0F, al);
+        glow(ps, vc, cam, a.subtract(side.scale(ra * 1.25)), b.subtract(side.scale(rb * 1.25)), seed + 1, 0.5F, 0F, al);
+        // まとわりつく雷
+        long fl = (long) (t * 2);
+        java.util.Random r = new java.util.Random(seed * 7 + fl * 131);
+        for (int k = 0; k < 10; k++) {
+            double f = r.nextDouble();
+            double rr = (ra + (rb - ra) * f) * 1.3;
+            double th = r.nextDouble() * Math.PI * 2;
+            Vec3 p0 = a.add(ax.scale(f)).add(u.scale(Math.cos(th) * rr)).add(v.scale(Math.sin(th) * rr));
+            Vec3 p1 = p0.add(dir.scale(r.nextGaussian() * 9)).add(new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).scale(5));
+            RaijuFx.bolt(ps.last(), vc, p0.subtract(cam), p1.subtract(cam), seed + fl * 17 + k, 0.08F, 6, 1.2F, 1F, 1F, 1F, al);
+            RaijuFx.bolt(ps.last(), vc, p0.subtract(cam), p1.subtract(cam), seed + fl * 17 + k, 0.4F, 6, 1.2F, VR, VG, VB, 0.35F * al);
+        }
+    }
+
+    /**
+     * 雷の刀身（打刀の形）。柄の位置 H から dir の方へ長さ L。edge = 刃の向き、N = 刀の平らな面の向き。
+     * swingK = 振っている最中の強い光、crumble = 砕けて散る具合
+     */
+    private static void giantBlade(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 H, Vec3 dir, Vec3 edge, Vec3 N, float L, float t,
+                                   long seed, float al, float swingK, float crumble) {
+        if (L < 1F) return;
+        Matrix4f m = ps.last().pose();
+        float W = Math.max(1.2F, L * 0.034F);
+        int n = 44;
+        Vec3[] cs = new Vec3[n + 1], es = new Vec3[n + 1], bs = new Vec3[n + 1];
+        for (int i = 0; i <= n; i++) {
+            float s = i / (float) n;
+            // 反り（切っ先へ向かって峰の側へ）と、切っ先の丸み
+            Vec3 c = H.add(dir.scale(3 + s * L)).subtract(edge.scale(L * 0.028F * s * s));
+            float hw = W * 0.5F * (1F - 0.3F * s);
+            float tipK = s > 0.92F ? (float) Math.sqrt(Math.max(0F, (1F - s) / 0.08F)) : 1F;
+            float eW = hw * tipK, bW = hw * (s > 0.92F ? Math.max(0F, 1F - (s - 0.92F) / 0.06F) : 1F);
+            if (crumble > 0) {
+                java.util.Random r = new java.util.Random(seed + i * 31L);
+                c = c.add(new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).scale(crumble * 30));
+            }
+            cs[i] = c;
+            es[i] = c.add(edge.scale(eW));
+            bs[i] = c.subtract(edge.scale(bW));
+        }
+        float a = al * (1F - crumble);
+        float bright = 1F + 0.6F * swingK;
+        for (int i = 0; i < n; i++) {
+            // 外のにじむ紫の光
+            Vec3 e0 = es[i].add(edge.scale(W * 0.9)), e1 = es[i + 1].add(edge.scale(W * 0.9));
+            Vec3 b0 = bs[i].subtract(edge.scale(W * 0.6)), b1 = bs[i + 1].subtract(edge.scale(W * 0.6));
+            quadG(m, vc, cam, es[i], es[i + 1], e1, e0, new float[] {VR, VG, VB}, 0.28F * a * bright);
+            quadG(m, vc, cam, bs[i], bs[i + 1], b1, b0, new float[] {VR, VG, VB}, 0.18F * a * bright);
+            // 刀身（峰から刃へ、紫から白へ）
+            quadV(m, vc, cam, bs[i], bs[i + 1], cs[i + 1], cs[i], 0.5F, 0.32F, 0.9F, 0.45F * a);
+            quadV(m, vc, cam, cs[i], cs[i + 1], es[i + 1], es[i], 0.75F, 0.6F, 1F, 0.55F * a * bright);
+            // 刃の白い光
+            Vec3 h0 = es[i].subtract(edge.scale(W * 0.12)), h1 = es[i + 1].subtract(edge.scale(W * 0.12));
+            quadV(m, vc, cam, h0, h1, es[i + 1], es[i], 1F, 1F, 1F, 0.9F * a);
+            // 刃文（波打つ光の線）
+            float s0 = i / (float) n, s1 = (i + 1) / (float) n;
+            Vec3 m0 = cs[i].add(edge.scale(W * (0.12 + 0.08 * Mth.sin(s0 * 70F)))), m1 = cs[i + 1].add(edge.scale(W * (0.12 + 0.08 * Mth.sin(s1 * 70F))));
+            quadV(m, vc, cam, m0.subtract(edge.scale(W * 0.04)), m1.subtract(edge.scale(W * 0.04)), m1.add(edge.scale(W * 0.04)), m0.add(edge.scale(W * 0.04)),
+                    1F, 0.9F, 1F, 0.5F * a);
+        }
+        // 鍔と柄
+        ringAt(ps, vc, cam, H.add(dir.scale(3)), edge, N, W * 1.1F, W * 0.12F, 0.9F * a);
+        RaijuFx.orb(ps.last(), vc, H.subtract(cam), W * 0.9F, seed + 9, a);
+        glow(ps, vc, cam, H.subtract(dir.scale(W * 2.5F)), H.add(dir.scale(3)), seed + 10, W * 0.25F, 0F, a);
+        if (crumble > 0) return;
+        // 刀身にまとわりつく雷
+        long fl = (long) (t * 2);
+        java.util.Random r = new java.util.Random(seed * 3 + fl * 977);
+        for (int k = 0; k < 10; k++) {
+            int i = r.nextInt(n);
+            Vec3 p0 = r.nextBoolean() ? es[i] : bs[i];
+            Vec3 p1 = p0.add(edge.scale((r.nextDouble() - 0.3) * W * 3)).add(dir.scale(r.nextGaussian() * W * 3)).add(N.scale(r.nextGaussian() * W));
+            RaijuFx.bolt(ps.last(), vc, p0.subtract(cam), p1.subtract(cam), seed + fl * 13 + k, W * 0.02F + 0.05F, 6, W * 0.3F, 1F, 1F, 1F, a);
+            RaijuFx.bolt(ps.last(), vc, p0.subtract(cam), p1.subtract(cam), seed + fl * 13 + k, W * 0.08F + 0.2F, 6, W * 0.3F, VR, VG, VB, 0.35F * a);
+        }
+        RaijuFx.bolt(ps.last(), vc, es[0].subtract(cam), es[n].subtract(cam), seed + fl * 7, W * 0.03F, 30, W * 0.25F, 1F, 0.95F, 1F, 0.6F * a);
+    }
+
     /** 裂け目の幅の向き（線とカメラの両方に垂直） */
     private static Vec3 edgeNormal(ShinkokuPlan plan, Vec3 p, Vec3 cam, float t) {
         Vec3 d = plan.riftPoint(1, t).subtract(plan.riftPoint(0, t));
@@ -1622,24 +2581,63 @@ public final class ShinkokuClient {
             Vec3 off = new Vec3(Mth.cos(a), 0, Mth.sin(a)).scale(44);
             return new Shot(c.add(off).add(up.scale(17)), c.add(up.scale(4)), 82F, 4F * Mth.sin(u * Mth.PI), 0.12F);
         }
-        if (t < ShinkokuPlan.RISE) {
+        if (t < GATE_T) {
             // 真上から: 一斉に中心を斬り抜ける
             return new Shot(c.add(up.scale(26)).add(f.scale(-3)), c, 80F, 0F, 0.25F);
         }
-        if (t < ShinkokuPlan.SLASH) {
-            // 足元から見上げる: 天を貫く光の刀身
-            float u = (t - ShinkokuPlan.RISE) / (ShinkokuPlan.SLASH - ShinkokuPlan.RISE);
-            // 斜め後ろの低い所から: 刀が伸び、魔法陣から光が降りそそぐ
-            return new Shot(me.subtract(f.scale(30 + 8 * u)).add(s.scale(18)).add(up.scale(3)), plan.center.add(up.scale(40 + 10 * u)), 100F, -4F, 0.12F);
+        if (t < GATE_T + DEPLOY) {
+            // 並んでいく門をなめるように: 敵の上から、門の現れる方角へ首を振っていく
+            float u = Mth.clamp((t - GATE_T + 2) / (DEPLOY - 6), 0F, 1F);
+            float az = gateAz(0) + (gateAz(GATE_N - 1) - gateAz(0)) * u;
+            Vec3 dir = f.scale(Mth.cos(az)).add(s.scale(Mth.sin(az)));
+            Vec3 pos = c.add(up.scale(34)).subtract(dir.scale(22));
+            return new Shot(pos, c.add(dir.scale(85)).add(up.scale(72)), 88F, 3F * Mth.sin(u * Mth.TWO_PI), 0.18F);
+        }
+        if (t < CHAIN_T) {
+            // 全体: 空一面の門が向きを揃え、極細の雷を一斉に撃つ
+            return new Shot(me.subtract(f.scale(70)).add(up.scale(14)), c.add(up.scale(58)), 106F, 0F, 0.08F);
+        }
+        if (t < ShinkokuPlan.LIFT_T) {
+            // 雷の鎖が四方から伸びて、敵を縛る
+            return new Shot(c.subtract(f.scale(24)).add(s.scale(10)).add(up.scale(5)), c.add(up.scale(5)), 92F, 0F, 0.25F);
+        }
+        if (t < ShinkokuPlan.LIFT_T + ShinkokuPlan.LIFT_LEN) {
+            // 鎖で吊り上げる: 地面の近くから、浮かび上がる敵を追って見上げる
+            float u = Mth.clamp((t - ShinkokuPlan.LIFT_T) / ShinkokuPlan.LIFT_LEN, 0F, 1F);
+            u = u * u * (3 - 2 * u);
+            return new Shot(c.subtract(f.scale(30)).add(s.scale(12)).add(up.scale(3)), c.add(up.scale(3 + ShinkokuPlan.HOLD_H * u)), 90F, 0F, 0.2F);
+        }
+        if (t < ShinkokuPlan.SLASH - 12) {
+            // 一呼吸: 宙に固定された敵と、その向こうの本体
+            Vec3 h = plan.hold();
+            return new Shot(h.add(f.scale(16)).add(s.scale(-14)).add(up.scale(-4)), h.add(f.scale(-10)), 78F, 2F, 0.06F);
+        }
+        if (t < ShinkokuPlan.SLASH + 10) {
+            // 雷の巨人の肩越しに: 見えるのは巨人の腕と刀身。そのまま天から大地へ振り抜く
+            Vec3 S = giantShoulder(plan);
+            float u = Mth.clamp((t - (ShinkokuPlan.SLASH - 12)) / 22F, 0F, 1F);
+            return new Shot(S.subtract(f.scale(26)).add(s.scale(-16)).add(up.scale(14)), plan.riftMid().add(up.scale(20 - 30 * u)), 104F, -3F, 0.15F);
         }
         if (t < ShinkokuPlan.RESUME) {
             // 遠く後ろから: 空から大地まで断ち割る
-            return new Shot(me.subtract(f.scale(135)).add(s.scale(18)).add(up.scale(50)), plan.riftMid().add(up.scale(-30)), 104F, 0F, 0.35F);
+            return new Shot(me.subtract(f.scale(135)).add(s.scale(18)).add(up.scale(50)), plan.riftMid().add(up.scale(4)), 104F, 0F, 0.35F);
         }
         if (t < ShinkokuPlan.BOOM) {
-            // 横から: 吸い込まれていく
-            float u = (t - ShinkokuPlan.RESUME) / (ShinkokuPlan.BOOM - ShinkokuPlan.RESUME);
-            return new Shot(me.subtract(f.scale(115 + 25 * u)).add(s.scale(-35)).add(up.scale(42)), plan.riftMid().add(up.scale(-25)), 102F, -2F, 0.15F);
+            // 我々も吸い込まれる: 渦を描き、回転しながら亀裂の中心へ引き込まれていく（だんだん速く）
+            float u = Mth.clamp((t - ShinkokuPlan.RESUME) / (ShinkokuPlan.BOOM - ShinkokuPlan.RESUME), 0F, 1F);
+            // 初めはゆっくり、最後は一気に飲み込まれる（加速のイージング）
+            float e = u * u * u * u * 0.35F + u * u * u * 0.65F;
+            Vec3 mid = plan.riftMid();
+            Vec3 v = me.subtract(f.scale(135)).add(s.scale(18)).add(up.scale(50)).subtract(mid);
+            double d0 = v.length();
+            Vec3 dir = v.scale(1 / d0);
+            Vec3 a = dir.cross(up).normalize(), b = dir.cross(a).normalize();
+            // 最後は亀裂の向こうの別世界へ飛び込む（亀裂の面のすぐ手前まで。画面が向こうの景色で埋まる）
+            double dist = Math.max(1.2, d0 * (1 - e));
+            double ang = Math.PI * 2 * 2.2 * e;
+            double orbit = dist * 0.35 * Math.min(1, u * 4) * (1 - e * 0.7);
+            Vec3 pos = mid.add(dir.scale(dist)).add(a.scale(Math.cos(ang) * orbit)).add(b.scale(Math.sin(ang) * orbit));
+            return new Shot(pos, mid, 100F + 45F * e, -1260F * e * e, 0.3F + 0.65F * u);
         }
         // 大爆発: さらに引く
         return new Shot(me.subtract(f.scale(120)).add(up.scale(45)), new Vec3(plan.center.x, plan.center.y + 30, plan.center.z), 104F, 0F, 0.2F);
@@ -1671,6 +2669,8 @@ public final class ShinkokuClient {
         }
         if (mc.getCameraEntity() != cam) mc.setCameraEntity(cam);
         float dt = lastFrame < 0 ? 1F : Mth.clamp(t - lastFrame, 0F, 2F);
+        // 爆ぜた瞬間（白飛び）に、吸い込まれていたカメラは一気に引いた画へ切り替わる
+        boolean hardCut = lastFrame >= 0 && lastFrame < ShinkokuPlan.BOOM && t >= ShinkokuPlan.BOOM;
         lastFrame = t;
         ShinkokuPlan plan = camCast.plan;
         Vec3 anchor = plan.caster.add(0, 1.4, 0);
@@ -1696,6 +2696,12 @@ public final class ShinkokuClient {
             follow = 0.3F + 0.7F * u;
         }
         float k = 1F - (float) Math.pow(1F - follow, dt);
+        if (hardCut) {
+            smPos = wantPos;
+            smLook = wantLook;
+            cFov = wantFov;
+            cRoll = wantRoll;
+        }
         smPos = smPos.add(wantPos.subtract(smPos).scale(k));
         smLook = smLook.add(wantLook.subtract(smLook).scale(Math.min(1F, k * 1.4F)));
         cFov = Mth.lerp(Math.min(1F, k), cFov, wantFov);
@@ -1712,8 +2718,10 @@ public final class ShinkokuClient {
         float shake = 0F;
         float a1 = t - ShinkokuPlan.SLASH, a2 = t - ShinkokuPlan.RESUME, a3 = t - ShinkokuPlan.BOOM;
         if (a1 >= 0 && a1 < 12) shake = 3.5F * (1F - a1 / 12F);
+        float a0 = t - BIND_T;
+        if (a0 >= 0 && a0 < 10) shake = Math.max(shake, 2.2F * (1F - a0 / 10F));
         if (a2 >= 0 && a2 < 10) shake = Math.max(shake, 2.5F * (1F - a2 / 10F));
-        if (a2 >= 0 && t < ShinkokuPlan.BOOM) shake = Math.max(shake, 0.5F);
+        if (a2 >= 0 && t < ShinkokuPlan.BOOM) shake = Math.max(shake, 0.5F + 2.5F * Mth.clamp(a2 / (ShinkokuPlan.BOOM - ShinkokuPlan.RESUME), 0F, 1F));
         if (a3 >= 0 && a3 < 44) shake = Math.max(shake, 7F * (1F - a3 / 44F));
         if (shake > 0) {
             cYaw += (float) Math.sin(t * 7.3) * shake;
@@ -1736,6 +2744,14 @@ public final class ShinkokuClient {
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onFov(net.minecraftforge.client.event.ViewportEvent.ComputeFov event) {
         if (camCast != null && event.usedConfiguredFov()) event.setFOV(cFov);
+    }
+
+    /** 演出のカメラ（自分以外の視点）で映している間は、自分の頭の上の名前を出さない */
+    @SubscribeEvent
+    public static void onNameTag(net.minecraftforge.client.event.RenderNameTagEvent event) {
+        Minecraft mc = Minecraft.getInstance();
+        if (event.getEntity() == mc.player && mc.getCameraEntity() instanceof net.minecraft.world.entity.Marker)
+            event.setResult(net.minecraftforge.eventbus.api.Event.Result.DENY);
     }
 
     @SubscribeEvent
@@ -1787,21 +2803,9 @@ public final class ShinkokuClient {
                 g.fillGradient(0, bh, w, bh + ew, col, 0x006A4A10);
                 g.fillGradient(0, h - bh - ew, w, h - bh, 0x006A4A10, col);
             }
-            // 技名（断ち割った後、時が動き出すまで）
+            // 技名（筆で書いた金の文字。書き下ろすように現れ、最後は上へ洗い流されて消える）
             float tt = t - ShinkokuPlan.SLASH - 4;
-            if (tt >= 0 && tt < 40) {
-                float al = Mth.clamp(tt / 4F, 0F, 1F) * Mth.clamp((40 - tt) / 6F, 0F, 1F);
-                int a = Math.max(4, Math.round(255 * al));
-                Component title = Component.translatable("gui.katanacraft.shinkoku.title");
-                float sc = 3.2F + 0.15F * Mth.clamp(tt / 40F, 0F, 1F);
-                var pose = g.pose();
-                pose.pushPose();
-                pose.translate(w / 2F, h * 0.72F, 0);
-                pose.scale(sc, sc, 1F);
-                int tw = mc.font.width(title);
-                g.drawString(mc.font, title, -tw / 2, -4, (a << 24) | 0xFFE2A0, true);
-                pose.popPose();
-            }
+            if (tt >= 0 && tt < TITLE_LEN) drawTitle(g, w, h, tt);
         }
         if (flash > 0.01F) g.fill(0, 0, w, h, (Math.round(230 * Math.min(1F, flash)) << 24) | 0xFFF6E0);
         if (stun > 0.01F) {

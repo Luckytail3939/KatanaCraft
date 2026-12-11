@@ -41,7 +41,7 @@ import java.util.List;
  *  1段目（納刀から）  → 「iai」（抜き付け → 袈裟斬り → 左下の残心）→ 「idle_drawn」
  *  1段目（抜刀中）    → 「light_1_drawn」（振りかぶって袈裟斬り）→ 「idle_drawn」
  *  2段目              → 「light_2」（左下から右上へ斬り上げ）→ 「idle_2」（右上の残心）
- *  3段目              → 「light_3」（両手で上段 → 唐竹割り → そのまま納刀）→ 終わったらバニラの表示へ
+ *  3段目              → 「light_3c」（両手で上段 → 唐竹割り → 血振り）→ 「ready」で構えて待つ → 納刀の通知で「sheathe_r」
  *  納刀（1段目の後）   → 「sheathe」 / （2段目の後）→ 「sheathe_2」（刃を右へ → 血振り → 峰を鞘口に滑らせて納刀）
  *  それ以外の動き（溜め・技・奥義・ガードなど）が来たら、すぐ今までの表示に戻す。
  *
@@ -55,7 +55,7 @@ public final class FpViewmodel implements GeoAnimatable {
 
     public static boolean enabled = true;
 
-    private static final List<String> CLIPS = List.of("iai", "light_1_drawn", "light_2", "light_3", "heavy", "heavy_drawn",
+    private static final List<String> CLIPS = List.of("iai", "light_1_drawn", "light_2", "light_3", "light_3c", "heavy", "heavy_drawn",
             "flurry", "flurry_drawn", "dash", "dash_drawn", "guard", "parry", "guard_hit", "guard_break",
             "idle_drawn", "idle_2", "idle_h", "rest_1", "rest_2", "rest_h", "rest_g", "low", "ready",
             "sheathe", "sheathe_2", "sheathe_h", "sheathe_low", "sheathe_r");
@@ -66,7 +66,7 @@ public final class FpViewmodel implements GeoAnimatable {
     private static final List<String> GUARD_SET = List.of("guard", "parry", "guard_hit", "guard_break");
     /** 刀身の軌跡で斬撃を見せる動き */
     private static final java.util.Set<KatanaAction> SLASHES = java.util.EnumSet.of(KatanaAction.LIGHT_1, KatanaAction.LIGHT_2,
-            KatanaAction.LIGHT_3, KatanaAction.HEAVY, KatanaAction.FLURRY, KatanaAction.DASH_STORM, KatanaAction.PARRY,
+            KatanaAction.LIGHT_3, KatanaAction.HEAVY, KatanaAction.DASH_STORM, KatanaAction.PARRY,
             KatanaAction.SHEATHE);
 
     private final AnimatableInstanceCache cache = GeckoLibUtil.createInstanceCache(this);
@@ -85,7 +85,7 @@ public final class FpViewmodel implements GeoAnimatable {
             case "sheathe_low" -> 0.0;
             case "sheathe_r" -> 7.5;
             case "light_3" -> 14.5;   // 唐竹割り・血振りまで
-            case "flurry", "flurry_drawn" -> 13.5;
+            case "flurry", "flurry_drawn" -> 0.0;   // 燕返しは三方向の弧（ClientSlashFx）で見せる
             case "dash", "dash_drawn" -> 27.5;
             default -> Double.MAX_VALUE;
         };
@@ -142,6 +142,8 @@ public final class FpViewmodel implements GeoAnimatable {
             // 攻撃の後: 少し残心 → 普段の剣の持ち方で構えて待つ（パリィの後と同じ）
             case "iai", "light_1_drawn", "guard_break" -> List.of(st(name, O), st("rest_1", O), st("ready", L));
             case "light_2" -> List.of(st(name, O), st("rest_2", O), st("ready", L));
+            // 3段目: 唐竹割り → 血振り → そのまま構えて待つ（少し後に納刀）
+            case "light_3c" -> List.of(st(name, O), st("ready", L));
             case "heavy", "heavy_drawn" -> List.of(st(name, O), st("rest_h", O), st("ready", L));
             case "rest_1", "rest_2", "rest_h" -> List.of(st(name, O), st("ready", L));
             case "rest_g" -> List.of(st(name, O), st("ready", L));
@@ -245,7 +247,7 @@ public final class FpViewmodel implements GeoAnimatable {
                 return true;
             }
             case LIGHT_3 -> {
-                start("light_3");
+                start("light_3c");
                 return true;
             }
             case SHEATHE -> {
@@ -255,6 +257,7 @@ public final class FpViewmodel implements GeoAnimatable {
                 start("rest_g".equals(clip) || "ready".equals(clip) || GUARD_SET.contains(clip) || atReady() ? "sheathe_r"
                         : "low".equals(clip) ? "sheathe_low" : switch (clip) {
                     case "light_2", "idle_2" -> "sheathe_2";
+                    case "light_3c" -> "sheathe_r";
                     case "heavy", "heavy_drawn", "idle_h" -> "sheathe_h";
                     default -> "sheathe";
                 });

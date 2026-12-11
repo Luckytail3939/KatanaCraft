@@ -193,6 +193,7 @@ public final class ChikuraiClient {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || (SHIELDS.isEmpty() && SLASHES.isEmpty())) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

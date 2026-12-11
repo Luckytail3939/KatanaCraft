@@ -55,7 +55,8 @@ final class FpTrail {
 
     static void render(MultiBufferSource buffers, float now) {
         if (SAMPLES.size() < 2) return;
-        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+        // 奥行きを書かない加算の光（影 MOD で、通った所の影が消えたり水が透けたりしないように）
+        VertexConsumer vc = buffers.getBuffer(luckytail.katanacraft.client.ult.FxTypes.GLOW);
         Matrix4f id = new Matrix4f();
         Iterator<Sample> it = SAMPLES.iterator();
         Sample a = it.next();

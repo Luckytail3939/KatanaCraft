@@ -40,4 +40,21 @@ public final class FxTypes extends RenderType {
                     .setWriteMaskState(COLOR_WRITE)
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
+
+    /**
+     * 焦げ跡: 半透明で、奥行きを書かない（跡どうしが重なっても、奥行きの取り合いでちらつかない。描いた順に重なる）
+     */
+    public static RenderType scorch(net.minecraft.resources.ResourceLocation tex) {
+        return create("katanacraft_scorch", DefaultVertexFormat.NEW_ENTITY, VertexFormat.Mode.QUADS, 256, true, true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                        .setTextureState(new TextureStateShard(tex, false, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                        .createCompositeState(true));
+    }
 }

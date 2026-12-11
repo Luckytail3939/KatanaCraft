@@ -53,6 +53,7 @@ public final class UltRenderer {
 
     @SubscribeEvent
     public static void onStage(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (UltClient.DOMAINS.isEmpty() && UltClient.charge <= 0F && UltClient.lockedId < 0 && ScorchMarks.isEmpty()
                 && !luckytail.katanacraft.client.shinkoku.ShinkokuClient.any()) return;
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRIPWIRE_BLOCKS) {
@@ -106,6 +107,116 @@ public final class UltRenderer {
         event.setBlue(Mth.lerp(k, event.getBlue(), 0.02F));
     }
 
+    // ------------------------------------------------------------------ 満天の星（神刻断ちで夜へ巻き戻った空）
+
+    /** 星 {x, y, z, 大きさ, 明るさ, 色(0=青白 1=白 2=暖色), 瞬きの速さ, 位相} */
+    private static float[][] STARS;
+
+    private static float[][] stars() {
+        if (STARS != null) return STARS;
+        java.util.Random r = new java.util.Random(0x57A125L);
+        java.util.List<float[]> out = new java.util.ArrayList<>();
+        // 天の川の帯（傾いた大円）
+        Vec3 bandN = new Vec3(0.35, 0.55, 0.76).normalize();
+        for (int i = 0; i < 5200; i++) {
+            Vec3 d;
+            boolean band = i < 2600;
+            if (band) {
+                // 帯の上に集まる細かな星
+                Vec3 a = bandN.cross(new Vec3(0, 1, 0)).normalize(), b = bandN.cross(a).normalize();
+                double th = r.nextDouble() * Math.PI * 2;
+                double off = r.nextGaussian() * 0.12;
+                d = a.scale(Math.cos(th)).add(b.scale(Math.sin(th))).add(bandN.scale(off)).normalize();
+            } else {
+                d = new Vec3(r.nextGaussian(), r.nextGaussian(), r.nextGaussian()).normalize();
+            }
+            if (d.y < -0.08) continue;
+            double m = Math.pow(r.nextDouble(), band ? 3.0 : 2.2); // 暗い星ほど多い
+            float size = (float) (0.0012 + m * (band ? 0.0022 : 0.0045));
+            float bright = (float) (0.25 + 0.75 * m);
+            float col = r.nextFloat() < 0.18F ? 0F : r.nextFloat() < 0.85F ? 1F : 2F;
+            out.add(new float[] {(float) d.x, (float) d.y, (float) d.z, size, bright, col, 0.05F + r.nextFloat() * 0.25F, r.nextFloat() * 6.28F});
+        }
+        // 天の川の淡い光のもや
+        for (int i = 0; i < 90; i++) {
+            Vec3 a = bandN.cross(new Vec3(0, 1, 0)).normalize(), b = bandN.cross(a).normalize();
+            double th = i / 90.0 * Math.PI * 2 + r.nextGaussian() * 0.02;
+            Vec3 d = a.scale(Math.cos(th)).add(b.scale(Math.sin(th))).add(bandN.scale(r.nextGaussian() * 0.05)).normalize();
+            if (d.y < -0.05) continue;
+            out.add(new float[] {(float) d.x, (float) d.y, (float) d.z, 0.06F + r.nextFloat() * 0.05F, 0.05F + r.nextFloat() * 0.04F, 3F, 0F, 0F});
+        }
+        STARS = out.toArray(new float[0][]);
+        return STARS;
+    }
+
+    private static void starField(MultiBufferSource.BufferSource src, PoseStack ps, Camera camera, float partial) {
+        float alpha = luckytail.katanacraft.client.shinkoku.ShinkokuClient.stars(partial);
+        if (alpha <= 0.01F) return;
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 cp = camera.getPosition();
+        double rdBlocks = mc.options.getEffectiveRenderDistance() * 16.0;
+        double dist = Math.max(60, Math.min(mc.gameRenderer.getDepthFar() * 0.5, rdBlocks * 1.7));
+        Vector3f l = camera.getLeftVector(), u = camera.getUpVector();
+        Vec3 left = new Vec3(l.x(), l.y(), l.z()), up = new Vec3(u.x(), u.y(), u.z());
+        float fogStart = RenderSystem.getShaderFogStart();
+        RenderSystem.setShaderFogStart(Float.MAX_VALUE);
+        Matrix4f m = ps.last().pose();
+        VertexConsumer v = src.getBuffer(FxTypes.GLOW);
+        float time = (mc.level != null ? mc.level.getGameTime() : 0) + partial;
+        for (float[] s : stars()) {
+            Vec3 c = new Vec3(s[0], s[1], s[2]).scale(dist);
+            // 地平に近いほど薄く
+            float hor = Mth.clamp((s[1] + 0.08F) / 0.25F, 0F, 1F);
+            float tw = s[6] > 0 ? 0.7F + 0.3F * Mth.sin(time * s[6] + s[7]) : 1F;
+            float a = alpha * s[4] * tw * hor;
+            if (a <= 0.004F) continue;
+            float cr, cg, cb;
+            if (s[5] == 0F) { cr = 0.7F; cg = 0.8F; cb = 1F; }
+            else if (s[5] == 1F) { cr = 1F; cg = 1F; cb = 1F; }
+            else if (s[5] == 2F) { cr = 1F; cg = 0.85F; cb = 0.65F; }
+            else { cr = 0.55F; cg = 0.5F; cb = 0.85F; }
+            double rad = dist * s[3];
+            Vec3 L = left.scale(rad), U = up.scale(rad);
+            Vec3 p0 = c.subtract(L).subtract(U), p1 = c.add(L).subtract(U), p2 = c.add(L).add(U), p3 = c.subtract(L).add(U);
+            if (s[5] == 3F) {
+                // もやは中心だけ明るく（四角が見えないよう、外側の頂点は透明）
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                v.vertex(m, (float) p0.x, (float) p0.y, (float) p0.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) p1.x, (float) p1.y, (float) p1.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                v.vertex(m, (float) p2.x, (float) p2.y, (float) p2.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) p3.x, (float) p3.y, (float) p3.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                // 残りの二辺
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                v.vertex(m, (float) p1.x, (float) p1.y, (float) p1.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) p2.x, (float) p2.y, (float) p2.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                v.vertex(m, (float) p3.x, (float) p3.y, (float) p3.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) p0.x, (float) p0.y, (float) p0.z).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) c.x, (float) c.y, (float) c.z).color(cr, cg, cb, a).endVertex();
+                continue;
+            }
+            v.vertex(m, (float) p0.x, (float) p0.y, (float) p0.z).color(cr, cg, cb, a).endVertex();
+            v.vertex(m, (float) p1.x, (float) p1.y, (float) p1.z).color(cr, cg, cb, a).endVertex();
+            v.vertex(m, (float) p2.x, (float) p2.y, (float) p2.z).color(cr, cg, cb, a).endVertex();
+            v.vertex(m, (float) p3.x, (float) p3.y, (float) p3.z).color(cr, cg, cb, a).endVertex();
+            // 明るい星には小さな光芒
+            if (s[4] > 0.8F) {
+                Vec3 L2 = left.scale(rad * 4), U2 = up.scale(rad * 0.35);
+                float ga = a * 0.35F;
+                v.vertex(m, (float) (c.x - L2.x - U2.x), (float) (c.y - L2.y - U2.y), (float) (c.z - L2.z - U2.z)).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) (c.x + L2.x - U2.x), (float) (c.y + L2.y - U2.y), (float) (c.z + L2.z - U2.z)).color(cr, cg, cb, 0F).endVertex();
+                v.vertex(m, (float) (c.x + U2.x), (float) (c.y + U2.y), (float) (c.z + U2.z)).color(cr, cg, cb, ga).endVertex();
+                v.vertex(m, (float) (c.x - U2.x), (float) (c.y - U2.y), (float) (c.z - U2.z)).color(cr, cg, cb, ga).endVertex();
+            }
+        }
+        src.endBatch(FxTypes.GLOW);
+        RenderSystem.setShaderFogStart(fogStart);
+    }
+
     /** 月面の絵（海・クレーター・光条。灰色で描いてあり、赤く染めて使う） */
     private static final net.minecraft.resources.ResourceLocation MOON =
             net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(luckytail.katanacraft.Katanacraft.MODID, "textures/fx/blood_moon.png");
@@ -142,7 +253,9 @@ public final class UltRenderer {
         }
         Minecraft mc = Minecraft.getInstance();
         Vec3 cp = camera.getPosition();
-        double dist = Math.max(60, mc.gameRenderer.getDepthFar() * 0.45);
+        // Distant Horizons などで描画の奥行きがとても遠くなっても、月が描画範囲の外へ出て消えないように上限を付ける
+        double rdBlocks = mc.options.getEffectiveRenderDistance() * 16.0;
+        double dist = Math.max(60, Math.min(mc.gameRenderer.getDepthFar() * 0.45, rdBlocks * 1.6));
         Vec3 c = cp.add(dir.scale(dist));
         double rad = dist * Math.tan(Math.toRadians(MOON_SIZE_DEG));
         Vector3f l = camera.getLeftVector(), u = camera.getUpVector();
@@ -225,11 +338,21 @@ public final class UltRenderer {
             break;
         }
         float[] sg = null;
+        // 影 MOD や Distant Horizons では霧の色で空と遠くを暗くできないので、画面そのものを暗く沈める
+        boolean darkPass = luckytail.katanacraft.client.ShaderCompat.shaderPack()
+                || net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons");
+        float dark = darkPass ? skyDarkness(partial) * 0.85F : 0F;
         if (radius < 0) {
             sg = luckytail.katanacraft.client.shinkoku.ShinkokuClient.gray(partial);
-            if (sg == null) return;
-            radius = sg[0];
-            invert = sg[1];
+            if (sg != null) {
+                radius = sg[0];
+                invert = sg[1];
+            } else if (dark > 0.01F) {
+                radius = 0F;
+                invert = 0F;
+            } else {
+                return;
+            }
         }
 
         RenderTarget main = mc.getMainRenderTarget();
@@ -242,7 +365,7 @@ public final class UltRenderer {
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, copy.frameBufferId);
         GlStateManager._glBlitFrameBuffer(0, 0, main.width, main.height, 0, 0, copy.width, copy.height,
                 GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
-        copy.copyDepthFrom(main); // 鏡の反射に使う奥行き
+        luckytail.katanacraft.client.DepthCopy.copy(main, copy); // 鏡の反射に使う奥行き（影MODで形式が違っても写す）
         main.bindWrite(false);
 
         RenderSystem.disableDepthTest();
@@ -254,6 +377,7 @@ public final class UltRenderer {
         GRAY_SHADER.safeGetUniform("Radius").set(radius);
         GRAY_SHADER.safeGetUniform("Invert").set(invert);
         GRAY_SHADER.safeGetUniform("Aspect").set(main.width / (float) Math.max(1, main.height));
+        GRAY_SHADER.safeGetUniform("Dark").set(dark);
         if (sg != null) {
             // 神刻断ちの鏡（ウユニ塩湖）: {半径, 反転, 鏡の濃さ, 鏡の半径, 中心x, 中心y, 中心z, 向き, 時間}
             setupMirrorRaw(sg[2], sg[3], new Vec3(sg[4], sg[5], sg[6]), null,
@@ -283,7 +407,7 @@ public final class UltRenderer {
         float r = d.resumeAt >= 0 ? d.radius : d.radius * easeOut(seg(d.time(partial), 0, UltimateManager.EXPAND));
         if (UltMarble.active() && UltMarble.covers(d.center.x + 1.0e5, d.center.z)) r = 1.0e5F; // 結界が地平線まで広がったら、鏡も果てまで
         sh.safeGetUniform("MirrorR").set(r);
-        sh.safeGetUniform("Center").set((float) (d.center.x - cp.x), (float) (d.center.y - cp.y), (float) (d.center.z - cp.z));
+        sh.safeGetUniform("Center").set((float) (d.center.x - cp.x), (float) (mirrorY(d.center) - cp.y), (float) (d.center.z - cp.z));
         if (d.targetId >= 0) sh.safeGetUniform("Target").set((float) (d.targetPos.x - cp.x), (float) (d.targetPos.y - cp.y), (float) (d.targetPos.z - cp.z));
         else sh.safeGetUniform("Target").set(0F, -9999F, 1.0e5F);
         Vec3 md = moonDir(d);
@@ -300,12 +424,33 @@ public final class UltRenderer {
     }
 
     /** 鏡の設定（領域に頼らない版） */
+    /**
+     * 鏡（平らな水面）の高さ: 技を放った所の真下の地面の高さ。空中で放っても、地面の高さに水面を張る。
+     * 結果は少しの間覚えておく（毎フレーム地面を調べない）
+     */
+    private static Vec3 mirrorAt;
+    private static double mirrorYCache;
+
+    static double mirrorY(Vec3 c) {
+        if (mirrorAt != null && mirrorAt.distanceToSqr(c) < 1e-4) return mirrorYCache;
+        Minecraft mc = Minecraft.getInstance();
+        double y = c.y;
+        if (mc.level != null) {
+            net.minecraft.world.phys.BlockHitResult hit = mc.level.clip(new net.minecraft.world.level.ClipContext(c.add(0, 0.6, 0), c.add(0, -24, 0),
+                    net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.ANY, null));
+            if (hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS) y = hit.getLocation().y;
+        }
+        mirrorAt = c;
+        mirrorYCache = y + 0.02;
+        return mirrorYCache;
+    }
+
     private static void setupMirrorRaw(float mirror, float r, Vec3 center, Vec3 target, Vec3 md, float time, Vec3 cp, PoseStack ps, Matrix4f proj) {
         ShaderInstance sh = GRAY_SHADER;
         Minecraft mc = Minecraft.getInstance();
         sh.safeGetUniform("Mirror").set(mirror);
         sh.safeGetUniform("MirrorR").set(r);
-        sh.safeGetUniform("Center").set((float) (center.x - cp.x), (float) (center.y - cp.y), (float) (center.z - cp.z));
+        sh.safeGetUniform("Center").set((float) (center.x - cp.x), (float) (mirrorY(center) - cp.y), (float) (center.z - cp.z));
         if (target != null) sh.safeGetUniform("Target").set((float) (target.x - cp.x), (float) (target.y - cp.y), (float) (target.z - cp.z));
         else sh.safeGetUniform("Target").set(0F, -9999F, 1.0e5F);
         sh.safeGetUniform("MoonDir").set((float) md.x, (float) md.y, (float) md.z);
@@ -371,6 +516,7 @@ public final class UltRenderer {
         vc = null;
         ps.popPose();
 
+        starField(src, ps, camera, partial);
         bloodMoon(src, ps, camera, partial);
         vc = null;
     }

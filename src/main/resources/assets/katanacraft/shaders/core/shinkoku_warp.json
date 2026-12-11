@@ -13,6 +13,9 @@
     "samplers": [
         {
             "name": "Sampler0"
+        },
+        {
+            "name": "Sampler1"
         }
     ],
     "uniforms": [
@@ -77,6 +80,14 @@
         },
         {
             "name": "Ripple",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "DispOn",
             "type": "float",
             "count": 1,
             "values": [

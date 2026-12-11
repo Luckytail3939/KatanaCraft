@@ -20,6 +20,7 @@ uniform float MoonSize;       // 月の見かけの半径（tan）
 uniform vec3 MoonColor;
 uniform vec3 SkyColor;
 uniform float Time;
+uniform float Dark;           // 世界を暗い赤黒に沈める（影 MOD や DH で霧の色が効かない時）
 uniform mat4 ProjM;
 uniform mat4 InvProjM;
 uniform mat4 ViewM;
@@ -77,15 +78,31 @@ void main() {
     vec3 vp = viewPos(texCoord);
     vec3 wp = (InvViewM * vec4(vp, 1.0)).xyz;              // カメラから見た位置（ワールドの向き）
     vec3 n = normalize(cross(dFdx(wp), dFdy(wp)) + vec3(0.0, 1e-6, 0.0));
-    if (Mirror > 0.001 && depth < 1.0) {
-        float dist = length(wp.xz - Center.xz);
+    // 鏡は「足元の高さの、真っ平な水面」。地面がそれより低ければ水の下、少しの起伏（草・花・段差）は水に沈んで見えなくなる
+    // （ウユニ塩湖のように、範囲の中は一枚の平らな鏡になる）。高い丘や木、生き物はそのまま水面から出る
+    vec3 dirv = normalize(wp);
+    float yp = Center.y;
+    bool onMirror = false;
+    vec3 sp = wp;
+    if (Mirror > 0.001 && yp < -0.05 && dirv.y < -1e-4) {
+        float tp = yp / dirv.y;
+        vec3 hp = dirv * tp;
+        float lenw = depth < 1.0 ? length(wp) : 1e9;
+        if (tp <= lenw + 0.05 || wp.y < yp + 1.1) {
+            sp = hp;
+            onMirror = true;
+        }
+    }
+    if (onMirror) {
+        float dist = length(sp.xz - Center.xz);
         float inside = 1.0 - smoothstep(MirrorR - 2.0, MirrorR, dist);
-        if (abs(n.y) > 0.9 && wp.y < -0.05 && inside > 0.0) {
+        vec3 wp = sp;
+        if (inside > 0.0) {
             // ごく浅い水のさざ波
             vec3 nn = vec3(0.0, 1.0, 0.0);
             nn.x += 0.010 * (sin(wp.x * 2.7 + wp.z * 0.6 + Time * 1.6) + sin(wp.z * 3.3 - Time * 1.2));
             nn.z += 0.010 * (cos(wp.z * 2.4 + wp.x * 0.7 + Time * 1.4) + cos(wp.x * 3.1 - Time * 1.1));
-            vec3 rp = ripple(wp.xz, Center, Time);                // 波紋は自分の足元だけ
+            vec3 rp = vec3(0.0);                                  // 波紋なし（使う時は ripple(wp.xz, Center, Time)）
             nn.xz += rp.xy;
             nn = normalize(nn);
             vec3 r = reflect(normalize(wp), nn);
@@ -123,6 +140,11 @@ void main() {
             moonAdd = moon * k;
         }
     }
+
+    // ---- 暗く沈める ----
+    // 真っ暗にはせず、暗い所を少し持ち上げて、周りの景色がかすかに見える薄暗さに
+    vec3 dim = pow(max(col, vec3(0.0)), vec3(0.8)) * vec3(0.78, 0.66, 0.72) + vec3(0.012, 0.008, 0.012);
+    col = mix(col, dim, Dark);
 
     // ---- 白黒 ----
     float l = dot(col, vec3(0.299, 0.587, 0.114));

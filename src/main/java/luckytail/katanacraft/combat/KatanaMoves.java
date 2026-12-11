@@ -57,7 +57,6 @@ public final class KatanaMoves {
             AttackHelper.slash(p, 3.8, 90, 1.6F, 0.5F);
             AttackHelper.sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1.0F, 1.1F);
         }
-        if (t == 15) AttackHelper.sound(p, SoundEvents.ARMOR_EQUIP_IRON, 0.8F, 1.8F); // 納刀
     }
 
     /** 左長押し: 縦に抜刀し、燕返しのように三方向から同時に斬る（当たり 5,6,7）→ 納刀（15） */

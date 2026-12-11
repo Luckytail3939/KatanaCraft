@@ -84,6 +84,9 @@ public final class ScorchMarks {
     /** 焦げ跡が重なってもちらつかないように、跡ごとに少しずつ高さをずらす */
     private static int layer;
 
+    /** 焦げ跡の描き方（奥行きを書かないので、重なってもちらつかない） */
+    private static final RenderType[] SCORCH_TYPES = {FxTypes.scorch(BAND), FxTypes.scorch(ROUND), FxTypes.scorch(FOOT)};
+
     private static double nextLift() {
         return 0.006 * (layer++ % 9);
     }
@@ -231,7 +234,7 @@ public final class ScorchMarks {
             int kind = pass / 2;
             boolean round = kind != 0, ember = pass % 2 == 1;
             RenderType rt = ember ? RenderType.eyes(kind == 0 ? BAND_EMBER : kind == 1 ? ROUND_EMBER : FOOT_EMBER)
-                    : RenderType.entityTranslucent(kind == 0 ? BAND : kind == 1 ? ROUND : FOOT);
+                    : SCORCH_TYPES[kind];
             VertexConsumer vc = null;
             for (Mark mk : MARKS) {
                 if (mk.kind() != kind) continue;

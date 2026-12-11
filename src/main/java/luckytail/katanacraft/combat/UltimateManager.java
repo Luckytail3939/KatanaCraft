@@ -203,6 +203,8 @@ public final class UltimateManager {
         KatanaSoul.setStars(p.getMainHandItem(), 0);
         CombatManager.beginUltimate(p);
         p.setDeltaMovement(Vec3.ZERO);
+        p.setSprinting(false);
+        p.hurtMarked = true;
         broadcast(d, S2CUltimatePacket.START);
 
         // 音はクライアント側（UltSounds）で、演出に合わせて鳴らす（時が止まっている間は他の音を消すため）
@@ -245,8 +247,10 @@ public final class UltimateManager {
 
     private static void step(Domain d, ServerPlayer caster) {
         int t = d.tick;
-        // 使用者はその場から動かない
+        // 使用者はその場から動かない（発動した位置へ戻す。斬撃を放つ場所からずれないように）
         caster.setDeltaMovement(0, Math.min(0, caster.getDeltaMovement().y), 0);
+        double dx = caster.getX() - d.center.x, dz = caster.getZ() - d.center.z;
+        if (dx * dx + dz * dz > 0.01) caster.teleportTo(d.center.x, caster.getY(), d.center.z);
 
         if (!d.resumed) {
             // 広がっている間は毎tick、広がり切ったら5tickごとに、新しく入ってきたものを止める（範囲が広いので軽くする）

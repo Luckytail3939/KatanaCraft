@@ -28,6 +28,9 @@ public final class ModSounds {
 
     /** 神刻断ち: 天から大地まで断ち割る一太刀（刃鳴り・巨大な風切り・空間が裂ける音） */
     public static final RegistryObject<SoundEvent> GIANT_SLASH = register("ult.giant_slash");
+    public static final RegistryObject<SoundEvent> SLOWMO_END = register("ult.slowmo_end");
+    public static final RegistryObject<SoundEvent> TIME_REWIND = register("ult.time_rewind");
+    public static final RegistryObject<SoundEvent> HEARTBEAT = register("divinity.heartbeat");
     /** 神刻断ち: 光の門が開く音（きらめき）・門から撃ち出す音 */
     public static final RegistryObject<SoundEvent> GATE_OPEN = register("ult.gate_open");
     public static final RegistryObject<SoundEvent> GATE_FIRE = register("ult.gate_fire");

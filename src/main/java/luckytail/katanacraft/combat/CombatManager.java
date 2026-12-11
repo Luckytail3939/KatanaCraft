@@ -375,7 +375,7 @@ public final class CombatManager {
             default -> { s.lightStep = 0; s.comboWindow = 0; }
         }
         // 刀を抜いたまま終わるモーションは、次の入力がなければ少し後に納刀する
-        if (a == KatanaAction.LIGHT_1 || a == KatanaAction.LIGHT_2 || a == KatanaAction.HEAVY) {
+        if (a == KatanaAction.LIGHT_1 || a == KatanaAction.LIGHT_2 || a == KatanaAction.LIGHT_3 || a == KatanaAction.HEAVY) {
             s.sheatheTimer = SHEATHE_DELAY;
         }
         s.dirty = true;

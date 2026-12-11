@@ -197,7 +197,10 @@ public final class ShinkokuFx {
         RandomSource r = mc.level.random;
         // 奥義ごとの出来事
         for (ShinkokuClient.CastView c : ShinkokuClient.views()) {
-            float t = now - c.start();
+            float t = (float) Math.floor(ShinkokuPlan.eff(now - c.start()));
+            if (LAST_T.size() > 32) LAST_T.clear();
+            Float last = LAST_T.put(c.start(), t);
+            if (last != null && last == t) continue;
             ShinkokuPlan plan = c.plan();
             if (t == 2) kickUp(plan, c.start());
             lastGround = plan.center.y;
@@ -267,7 +270,7 @@ public final class ShinkokuFx {
         for (int i = MOTES.size() - 1; i >= 0; i--) {
             Mote m = MOTES.get(i);
             boolean frozen = false;
-            float ct = m.castStart >= 0 ? now - m.castStart : -1;
+            float ct = m.castStart >= 0 ? ShinkokuPlan.eff(now - m.castStart) : -1;
             if (m.castStart >= 0 && ct >= ShinkokuPlan.STOP && ct < ShinkokuPlan.RESUME) frozen = true;
             if (m.castStart >= 0 && ct >= ShinkokuPlan.BOOM) {
                 MOTES.remove(i); // 亀裂に呑まれて爆ぜた
@@ -345,6 +348,7 @@ public final class ShinkokuFx {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
@@ -427,7 +431,7 @@ public final class ShinkokuFx {
     private static void drawMotes(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 left, Vec3 up, float partial, long now, boolean glow) {
         for (Mote mo : MOTES) {
             if (mo.kind.glow != glow) continue;
-            float ct = mo.castStart >= 0 ? now - mo.castStart : -1;
+            float ct = mo.castStart >= 0 ? ShinkokuPlan.eff(now - mo.castStart) : -1;
             boolean frozen = mo.castStart >= 0 && ct >= ShinkokuPlan.STOP && ct < ShinkokuPlan.RESUME;
             float pt = frozen ? 0F : partial;
             double x = mo.x + mo.vx * pt - cam.x, y = mo.y + mo.vy * pt - cam.y, z = mo.z + mo.vz * pt - cam.z;
@@ -513,46 +517,93 @@ public final class ShinkokuFx {
      */
     private static void circle(PoseStack ps, VertexConsumer vc, float R, float t, float al, boolean big) {
         PoseStack.Pose pose = ps.last();
-        float w = R * 0.012F + 0.006F;
+        float w = R * 0.009F + 0.004F, wt = w * 0.55F; // 太い線と細い線
         float cr = 1F, cg = 0.86F, cb = 0.45F;
-        RaijuFx.ring(pose, vc, R, w * 1.6F, 0F, cr, cg, cb, al);
-        RaijuFx.ring(pose, vc, R * 0.92F, w, 0F, cr, cg, cb, al);
-        RaijuFx.ring(pose, vc, R * 0.62F, w, 0F, cr, cg, cb, al);
-        RaijuFx.ring(pose, vc, R * 0.18F, w, 0F, cr, cg, cb, al);
-        RaijuFx.ring(pose, vc, R * 1.04F, w * 3F, 0F, cr, cg * 0.8F, cb * 0.5F, al * 0.25F);
-        // 刻みの帯（逆回り）
-        int ticks = big ? 48 : 24;
-        for (int k = 0; k < ticks; k++) {
-            float a = k / (float) ticks * Mth.TWO_PI - t * 0.03F;
-            float r0 = R * (k % 4 == 0 ? 0.92F : 0.95F);
-            line(pose, vc, Mth.cos(a) * r0, Mth.sin(a) * r0, Mth.cos(a) * R, Mth.sin(a) * R, w * 0.8F, al);
-        }
-        // 六芒星と八芒星
-        star(pose, vc, R * 0.9F, 6, 2, t * 0.02F, w, al);
-        star(pose, vc, R * 0.6F, 8, 3, -t * 0.03F, w * 0.8F, al);
-        // 6つの小さな輪と月
-        for (int k = 0; k < 6; k++) {
-            float a = k / 6F * Mth.TWO_PI + Mth.PI / 6 + t * 0.02F;
-            float cx = Mth.cos(a) * R * 0.76F, cz = Mth.sin(a) * R * 0.76F;
-            for (int i = 0; i < 12; i++) {
-                float b0 = i / 12F * Mth.TWO_PI, b1 = (i + 1) / 12F * Mth.TWO_PI;
-                float rr = R * 0.075F;
-                line(pose, vc, cx + Mth.cos(b0) * rr, cz + Mth.sin(b0) * rr, cx + Mth.cos(b1) * rr, cz + Mth.sin(b1) * rr, w * 0.7F, al);
+        // 輪（外から内へ、太さを変えて何重にも）
+        float[][] rings = {{1.0F, 1.6F}, {0.975F, 0.5F}, {0.92F, 1F}, {0.865F, 0.5F}, {0.83F, 0.8F}, {0.7F, 0.5F}, {0.62F, 1F},
+                {0.5F, 0.5F}, {0.42F, 0.8F}, {0.34F, 0.5F}, {0.2F, 0.8F}, {0.12F, 0.5F}};
+        for (float[] rr : rings) RaijuFx.ring(pose, vc, R * rr[0], w * rr[1], 0F, cr, cg, cb, al);
+        RaijuFx.ring(pose, vc, R * 1.05F, w * 3F, 0F, cr, cg * 0.8F, cb * 0.5F, al * 0.22F);
+        // 外の帯: 文字のような刻み（逆回り）
+        int glyphs = big ? 96 : 60;
+        for (int k = 0; k < glyphs; k++) {
+            float a = k / (float) glyphs * Mth.TWO_PI - t * 0.025F;
+            float c = Mth.cos(a), s = Mth.sin(a), tc = -s, ts = c;
+            float r0 = R * 0.925F, r1 = R * 0.97F, rm = R * 0.9475F, d = R * 0.012F;
+            switch (k % 5) {
+                case 0 -> line(pose, vc, c * r0, s * r0, c * r1, s * r1, wt, al);
+                case 1 -> { line(pose, vc, c * r0 + tc * d, s * r0 + ts * d, c * r1 - tc * d, s * r1 - ts * d, wt, al); line(pose, vc, c * rm - tc * d, s * rm - ts * d, c * rm + tc * d, s * rm + ts * d, wt, al); }
+                case 2 -> { line(pose, vc, c * r0, s * r0, c * rm + tc * d, s * rm + ts * d, wt, al); line(pose, vc, c * rm + tc * d, s * rm + ts * d, c * r1, s * r1, wt, al); }
+                case 3 -> { line(pose, vc, c * rm - tc * d, s * rm - ts * d, c * rm + tc * d, s * rm + ts * d, wt, al); line(pose, vc, c * r1 - tc * d, s * r1 - ts * d, c * r1 + tc * d, s * r1 + ts * d, wt, al); }
+                default -> dot(pose, vc, c * rm, s * rm, d * 0.8F, wt, al);
             }
-            if (big && k % 2 == 0) {
-                float rr = R * 0.045F;
-                for (int i = 0; i < 6; i++) {
-                    float b0 = -Mth.HALF_PI + i / 6F * Mth.PI, b1 = -Mth.HALF_PI + (i + 1) / 6F * Mth.PI;
-                    line(pose, vc, cx + Mth.cos(b0) * rr, cz + Mth.sin(b0) * rr, cx + Mth.cos(b1) * rr, cz + Mth.sin(b1) * rr, w * 0.6F, al);
+        }
+        // 二つ目の帯: 細かい目盛り（順回り）
+        int ticks = big ? 120 : 72;
+        for (int k = 0; k < ticks; k++) {
+            float a = k / (float) ticks * Mth.TWO_PI + t * 0.015F;
+            float r0 = R * (k % 6 == 0 ? 0.835F : 0.848F);
+            line(pose, vc, Mth.cos(a) * r0, Mth.sin(a) * r0, Mth.cos(a) * R * 0.865F, Mth.sin(a) * R * 0.865F, wt, al);
+        }
+        // 星形: 十二芒星、六芒星、八芒星、五芒星
+        star(pose, vc, R * 0.83F, 12, 5, t * 0.01F, wt, al);
+        star(pose, vc, R * 0.7F, 6, 2, -t * 0.02F, w, al);
+        star(pose, vc, R * 0.7F, 6, 1, -t * 0.02F, wt, al);
+        star(pose, vc, R * 0.62F, 8, 3, t * 0.03F, w * 0.8F, al);
+        star(pose, vc, R * 0.62F, 8, 2, t * 0.03F + Mth.PI / 8, wt, al);
+        star(pose, vc, R * 0.34F, 5, 2, -t * 0.04F, wt, al);
+        // 十二の小さな輪（太陽と月の満ち欠けを交互に）
+        for (int k = 0; k < 12; k++) {
+            float a = k / 12F * Mth.TWO_PI + Mth.PI / 12 + t * 0.012F;
+            float cx = Mth.cos(a) * R * 0.765F, cz = Mth.sin(a) * R * 0.765F;
+            float rr = R * 0.05F;
+            circ(pose, vc, cx, cz, rr, wt, al, 14);
+            if (k % 2 == 0) {
+                circ(pose, vc, cx, cz, rr * 0.45F, wt, al, 10);
+                for (int j = 0; j < 8; j++) {
+                    float b = j / 8F * Mth.TWO_PI;
+                    line(pose, vc, cx + Mth.cos(b) * rr * 0.55F, cz + Mth.sin(b) * rr * 0.55F, cx + Mth.cos(b) * rr * 0.85F, cz + Mth.sin(b) * rr * 0.85F, wt, al);
+                }
+            } else {
+                float ph = k / 12F * Mth.TWO_PI;
+                float kk = Mth.cos(ph);
+                float r2 = rr * 0.7F;
+                for (int j = 0; j < 8; j++) {
+                    float b0 = -Mth.HALF_PI + j / 8F * Mth.PI, b1 = -Mth.HALF_PI + (j + 1) / 8F * Mth.PI;
+                    line(pose, vc, cx + Mth.cos(b0) * r2, cz + Mth.sin(b0) * r2, cx + Mth.cos(b1) * r2, cz + Mth.sin(b1) * r2, wt, al);
+                    line(pose, vc, cx + Mth.cos(b0) * r2 * kk, cz + Mth.sin(b0) * r2, cx + Mth.cos(b1) * r2 * kk, cz + Mth.sin(b1) * r2, wt, al);
                 }
             }
         }
-        // 中心の太陽
-        for (int k = 0; k < 12; k++) {
-            float a = k / 12F * Mth.TWO_PI + t * 0.05F;
-            float l = k % 2 == 0 ? 0.32F : 0.26F;
-            line(pose, vc, Mth.cos(a) * R * 0.2F, Mth.sin(a) * R * 0.2F, Mth.cos(a) * R * l, Mth.sin(a) * R * l, w * 0.7F, al);
+        // 内側の目盛りと、外側の小さな点の輪
+        for (int k = 0; k < 36; k++) {
+            float a = k / 36F * Mth.TWO_PI - t * 0.02F;
+            line(pose, vc, Mth.cos(a) * R * 0.42F, Mth.sin(a) * R * 0.42F, Mth.cos(a) * R * (k % 3 == 0 ? 0.47F : 0.45F), Mth.sin(a) * R * (k % 3 == 0 ? 0.47F : 0.45F), wt, al);
         }
+        if (big) {
+            for (int k = 0; k < 36; k++) {
+                float a = k / 36F * Mth.TWO_PI + t * 0.01F;
+                dot(pose, vc, Mth.cos(a) * R * 1.1F, Mth.sin(a) * R * 1.1F, R * 0.012F, wt, al * 0.8F);
+            }
+        }
+        // 中心の太陽
+        for (int k = 0; k < 16; k++) {
+            float a = k / 16F * Mth.TWO_PI + t * 0.05F;
+            float l = k % 2 == 0 ? 0.3F : 0.25F;
+            line(pose, vc, Mth.cos(a) * R * 0.21F, Mth.sin(a) * R * 0.21F, Mth.cos(a) * R * l, Mth.sin(a) * R * l, wt, al);
+        }
+        star(pose, vc, R * 0.12F, 6, 2, t * 0.06F, wt, al);
+    }
+
+    private static void circ(PoseStack.Pose pose, VertexConsumer vc, float cx, float cz, float r, float w, float al, int n) {
+        for (int i = 0; i < n; i++) {
+            float b0 = i / (float) n * Mth.TWO_PI, b1 = (i + 1) / (float) n * Mth.TWO_PI;
+            line(pose, vc, cx + Mth.cos(b0) * r, cz + Mth.sin(b0) * r, cx + Mth.cos(b1) * r, cz + Mth.sin(b1) * r, w, al);
+        }
+    }
+
+    private static void dot(PoseStack.Pose pose, VertexConsumer vc, float cx, float cz, float r, float w, float al) {
+        circ(pose, vc, cx, cz, r, w, al, 6);
     }
 
     private static void line(PoseStack.Pose pose, VertexConsumer vc, float x0, float z0, float x1, float z1, float w, float al) {
@@ -568,18 +619,54 @@ public final class ShinkokuFx {
 
     // ------------------------------------------------------------------ 命が燃える心拍（画面の縁）
 
+    /** 心拍の位相 0〜1（ドクン、ドクンの音と画面の縁を揃える） */
+    private static float beatPhase;
+    private static boolean hadDivinity;
+    /** 打った直後の大きな鼓動の残り回数 */
+    private static int strongBeats;
+
+    private static float beatPeriod(Player p) {
+        float hp = Mth.clamp(p.getHealth() / Math.max(1F, p.getMaxHealth()), 0F, 1F);
+        return 12F + 14F * hp; // 命が減るほど速く
+    }
+
+    @SubscribeEvent
+    public static void onHeartTick(TickEvent.ClientTickEvent event) {
+        if (event.phase != TickEvent.Phase.END) return;
+        Minecraft mc = Minecraft.getInstance();
+        Player p = mc.player;
+        if (p == null || mc.level == null || mc.isPaused()) return;
+        boolean has = p.hasEffect(ModEffects.DIVINITY.get());
+        if (has && !hadDivinity) {
+            // 打った瞬間: すぐに大きく脈打ち始める
+            beatPhase = 0.999F;
+            strongBeats = 8;
+        }
+        hadDivinity = has;
+        if (!has) return;
+        beatPhase += 1F / beatPeriod(p);
+        if (beatPhase >= 1F) {
+            beatPhase -= 1F;
+            if (ShinkokuClient.localActive()) return;
+            float hp = Mth.clamp(p.getHealth() / Math.max(1F, p.getMaxHealth()), 0F, 1F);
+            float vol = strongBeats > 0 ? 1.0F - (8 - strongBeats) * 0.06F : 0.3F + 0.5F * (1F - hp);
+            if (strongBeats > 0) strongBeats--;
+            float pitch = 0.95F + 0.15F * (1F - hp);
+            mc.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    luckytail.katanacraft.registry.ModSounds.HEARTBEAT.get(), pitch, vol));
+        }
+    }
+
     @SubscribeEvent
     public static void onGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         Player p = mc.player;
         if (p == null || !p.hasEffect(ModEffects.DIVINITY.get()) || ShinkokuClient.localActive()) return;
-        float t = ClientKatanaState.clientTicks + event.getPartialTick();
         float hp = Mth.clamp(p.getHealth() / Math.max(1F, p.getMaxHealth()), 0F, 1F);
-        float period = 12F + 14F * hp; // 命が減るほど速く
-        float ph = (t % period) / period;
+        float ph = (beatPhase + (mc.isPaused() ? 0F : event.getPartialTick()) / beatPeriod(p)) % 1F;
         // ドクン、ドクン（2つの山）
         float beat = (float) (Math.exp(-Math.pow((ph - 0.05) * 18, 2)) + 0.65 * Math.exp(-Math.pow((ph - 0.22) * 18, 2)));
-        float k = (0.35F + 0.65F * (1F - hp)) * beat;
+        float k = (strongBeats > 0 ? 1F : 0.35F + 0.65F * (1F - hp)) * beat;
         if (k <= 0.02F) return;
         int w = event.getWindow().getGuiScaledWidth(), h = event.getWindow().getGuiScaledHeight();
         var g = event.getGuiGraphics();
@@ -605,6 +692,8 @@ public final class ShinkokuFx {
 
     // ------------------------------------------------------------------ 無音の溜め
 
+    private static final java.util.Map<Long, Float> LAST_T = new java.util.HashMap<>();
+
     private static boolean silenced;
 
     @SubscribeEvent
@@ -614,7 +703,7 @@ public final class ShinkokuFx {
         float want = 1F;
         for (ShinkokuClient.CastView c : ShinkokuClient.views()) {
             if (!c.inside()) continue;
-            float t = ClientKatanaState.clientTicks + event.renderTickTime - c.start();
+            float t = ShinkokuPlan.eff(ClientKatanaState.clientTicks + event.renderTickTime - c.start());
             // 撃ち出す音が鳴り終わってから、一太刀の直前にすっと音が消える（およそ0.4秒の無音）
             float s0 = ShinkokuPlan.SLASH - 9;
             if (t >= s0 && t < ShinkokuPlan.SLASH) want = Math.min(want, 1F - Mth.clamp((t - s0) / 2F, 0F, 1F));

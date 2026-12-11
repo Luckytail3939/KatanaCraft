@@ -25,6 +25,7 @@
         { "name": "MoonColor", "type": "float", "count": 3, "values": [ 0.88, 0.2, 0.16 ] },
         { "name": "SkyColor", "type": "float", "count": 3, "values": [ 0.05, 0.015, 0.02 ] },
         { "name": "Time", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Dark", "type": "float", "count": 1, "values": [ 0.0 ] },
         { "name": "ProjM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },
         { "name": "InvProjM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },
         { "name": "ViewM", "type": "matrix4x4", "count": 16, "values": [ 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1 ] },

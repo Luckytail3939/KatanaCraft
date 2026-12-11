@@ -151,6 +151,7 @@ public final class JinraiClient {
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || GHOSTS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
@@ -421,6 +422,7 @@ public final class JinraiClient {
 
     @SubscribeEvent
     public static void onRenderScreen(RenderLevelStageEvent event) {
+        if (luckytail.katanacraft.client.ShaderCompat.skip(event)) return;
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || VIEW_SHADER == null) return;
         float s = strength(event.getPartialTick());
         if (s <= 0F) return;

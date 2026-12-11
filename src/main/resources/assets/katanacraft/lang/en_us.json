@@ -344,5 +344,8 @@
   "subtitles.katanacraft.ult.clone_slash": "Clone slashes",
   "subtitles.katanacraft.ult.gate_open": "Gate opens",
   "subtitles.katanacraft.ult.gate_fire": "Gate fires",
-  "subtitles.katanacraft.ult.giant_slash": "A cleaving stroke"
+  "subtitles.katanacraft.ult.giant_slash": "A cleaving stroke",
+  "subtitles.katanacraft.divinity.heartbeat": "Heart pounds",
+  "subtitles.katanacraft.ult.slowmo_end": "Time snaps back",
+  "subtitles.katanacraft.ult.time_rewind": "Time rewinds"
 }

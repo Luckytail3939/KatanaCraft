@@ -42,7 +42,7 @@ public final class ClientDrawState {
     /** モーションの中で納刀まで行う技の、刀身が鞘に収まる tick（アニメーションに合わせる） */
     private static int sheatheTick(Player player, KatanaAction action) {
         return switch (action) {
-            case LIGHT_3, FLURRY -> 15;
+            case FLURRY -> 15;
             case DASH_STORM -> 29;
             case ART -> player.getMainHandItem().getItem() instanceof KatanaItem k ? k.getArtSheatheTick() : action.duration;
             default -> action.duration;
@@ -82,10 +82,10 @@ public final class ClientDrawState {
         long t = now();
         switch (action) {
             // 最後に納刀まで含むモーション: アニメーションで刀身が鞘に収まる tick で腰に戻る
-            case LIGHT_3, FLURRY, DASH_STORM, ART ->
+            case FLURRY, DASH_STORM, ART ->
                     draw(player, drawDelay(player, action), t + sheatheTick(player, action), false);
             // 抜いたまま終わるモーション: サーバーの納刀通知 (SHEATHE) で鞘に戻る
-            case LIGHT_1, LIGHT_2, HEAVY ->
+            case LIGHT_1, LIGHT_2, LIGHT_3, HEAVY ->
                     draw(player, drawDelay(player, action), t + action.duration + DRAWN_SAFETY, false);
             case SHEATHE -> {
                 Entry e = ENTRIES.get(player.getId());
