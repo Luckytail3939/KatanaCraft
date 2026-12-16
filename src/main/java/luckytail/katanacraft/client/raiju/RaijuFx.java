@@ -17,7 +17,8 @@ public final class RaijuFx {
      */
     public static void bolt(PoseStack.Pose pose, VertexConsumer vc, Vec3 a, Vec3 b, long seed, float width, int segs, float jag,
                             float r, float g, float bl, float alpha) {
-        RandomSource rnd = RandomSource.create(seed);
+        // 1区間・ぶれ無しの線なら乱数はいらない（毎回作ると重い）
+        RandomSource rnd = segs > 1 && jag != 0F ? RandomSource.create(seed) : null;
         Vec3 d = b.subtract(a);
         Vec3 dir = d.normalize();
         Vec3 up = Math.abs(dir.y) > 0.9 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0);
@@ -28,7 +29,7 @@ public final class RaijuFx {
         for (int i = 1; i <= segs; i++) {
             float t = i / (float) segs;
             Vec3 p = a.add(d.scale(t));
-            if (i < segs) {
+            if (i < segs && rnd != null) {
                 float k = jag * Mth.sin(t * Mth.PI);
                 p = p.add(s1.scale((rnd.nextFloat() - 0.5F) * 2 * k)).add(s2.scale((rnd.nextFloat() - 0.5F) * 2 * k));
             }
@@ -36,6 +37,38 @@ public final class RaijuFx {
             quad(m, vc, prev, p, s1.scale(w), r, g, bl, alpha);
             quad(m, vc, prev, p, s2.scale(w), r, g, bl, alpha);
             prev = p;
+        }
+    }
+
+    /**
+     * 軽い光の粒: 3方向に交差した小さな板（orb の代わりに、たくさん描く所で使う）。
+     */
+    public static void spark(PoseStack.Pose pose, VertexConsumer vc, Vec3 c, float radius, float alpha) {
+        if (radius <= 0.005F || alpha <= 0.01F) return;
+        Matrix4f m = pose.pose();
+        float r = radius;
+        quad(m, vc, c.add(-r, 0, 0), c.add(r, 0, 0), new Vec3(0, r * 0.35, 0), 0.75F, 0.45F, 1F, alpha * 0.5F);
+        quad(m, vc, c.add(0, -r, 0), c.add(0, r, 0), new Vec3(r * 0.35, 0, 0), 0.75F, 0.45F, 1F, alpha * 0.5F);
+        quad(m, vc, c.add(0, 0, -r), c.add(0, 0, r), new Vec3(0, r * 0.35, 0), 0.75F, 0.45F, 1F, alpha * 0.5F);
+        float k = r * 0.45F;
+        quad(m, vc, c.add(-k, 0, 0), c.add(k, 0, 0), new Vec3(0, 0, k), 1F, 0.95F, 1F, alpha);
+    }
+
+    /** 分割数を決められる輪（遠くのものや、たくさん描く所は少なく） */
+    public static void ring(PoseStack.Pose pose, VertexConsumer vc, float radius, float w, float y, float r, float g, float b, float a, int n) {
+        Matrix4f m = pose.pose();
+        for (int i = 0; i < n; i++) {
+            float a0 = i / (float) n * Mth.TWO_PI, a1 = (i + 1) / (float) n * Mth.TWO_PI;
+            float c0 = Mth.cos(a0), s0 = Mth.sin(a0), c1 = Mth.cos(a1), s1 = Mth.sin(a1);
+            float ri = radius - w, ro = radius;
+            vc.vertex(m, c0 * ri, y, s0 * ri).color(r, g, b, a).endVertex();
+            vc.vertex(m, c1 * ri, y, s1 * ri).color(r, g, b, a).endVertex();
+            vc.vertex(m, c1 * ro, y, s1 * ro).color(r, g, b, a).endVertex();
+            vc.vertex(m, c0 * ro, y, s0 * ro).color(r, g, b, a).endVertex();
+            vc.vertex(m, c0 * ro, y, s0 * ro).color(r, g, b, a).endVertex();
+            vc.vertex(m, c1 * ro, y, s1 * ro).color(r, g, b, a).endVertex();
+            vc.vertex(m, c1 * ri, y, s1 * ri).color(r, g, b, a).endVertex();
+            vc.vertex(m, c0 * ri, y, s0 * ri).color(r, g, b, a).endVertex();
         }
     }
 

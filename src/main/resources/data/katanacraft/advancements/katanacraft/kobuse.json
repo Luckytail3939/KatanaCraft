@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/folding",
+  "display": {
+    "icon": {
+      "item": "katanacraft:kobuse_billet"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.kobuse.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.kobuse.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_kobuse_billet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:kobuse_billet"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_kobuse_billet"
+    ]
+  ]
+}

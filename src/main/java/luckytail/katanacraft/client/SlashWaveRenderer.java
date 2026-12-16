@@ -19,6 +19,7 @@ import org.joml.Matrix4f;
 /** 光波斬撃: 進行方向を向いた三日月形の発光板を描く */
 public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/entity/slash_wave.png");
+    private static final ResourceLocation TEXTURE_DARK = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/entity/slash_wave_dark.png");
 
     public SlashWaveRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -35,11 +36,22 @@ public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
 
         pose.pushPose();
         pose.translate(0, 0.6 * sc, 0);
-        pose.mulPose(Axis.YP.rotationDegrees(-Mth.lerp(partialTick, entity.yRotO, entity.getYRot())));
-        pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partialTick, entity.xRotO, entity.getXRot())));
+        // 向きは実際に飛んでいる方向から決める（同期された回転は遅れたり丸められたりして、刃が斜めを向くことがある）
+        net.minecraft.world.phys.Vec3 v = entity.getDeltaMovement();
+        float yaw, pitch;
+        if (v.lengthSqr() > 1.0E-6) {
+            yaw = (float) (Mth.atan2(-v.x, v.z) * (180F / Math.PI));
+            pitch = (float) (-Mth.atan2(v.y, v.horizontalDistance()) * (180F / Math.PI));
+        } else {
+            yaw = Mth.lerp(partialTick, entity.yRotO, entity.getYRot());
+            pitch = Mth.lerp(partialTick, entity.xRotO, entity.getXRot());
+        }
+        pose.mulPose(Axis.YP.rotationDegrees(-yaw));
+        pose.mulPose(Axis.XP.rotationDegrees(pitch));
         pose.scale(grow * sc, 1F, grow * sc);
 
-        VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucentEmissive(TEXTURE));
+        VertexConsumer vc = buffers.getBuffer(entity.isDark() ? RenderType.entityTranslucent(TEXTURE_DARK)
+                : RenderType.entityTranslucentEmissive(TEXTURE));
         PoseStack.Pose last = pose.last();
         Matrix4f m = last.pose();
         Matrix3f n = last.normal();
@@ -74,6 +86,6 @@ public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
 
     @Override
     public ResourceLocation getTextureLocation(SlashWaveEntity entity) {
-        return TEXTURE;
+        return entity.isDark() ? TEXTURE_DARK : TEXTURE;
     }
 }

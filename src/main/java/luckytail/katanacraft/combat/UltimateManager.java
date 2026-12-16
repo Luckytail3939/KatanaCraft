@@ -200,7 +200,9 @@ public final class UltimateManager {
         // ロックオンした敵は、領域の外（最大100m先）でも時を止める
         if (locked && canFreeze(t, p)) freeze(d, t);
 
+        int spentStars = KatanaSoul.stars(p.getMainHandItem());
         KatanaSoul.setStars(p.getMainHandItem(), 0);
+        luckytail.katanacraft.enchant.KatanaEnchants.refundStars(p, p.getMainHandItem(), spentStars);
         CombatManager.beginUltimate(p);
         p.setDeltaMovement(Vec3.ZERO);
         p.setSprinting(false);

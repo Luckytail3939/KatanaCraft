@@ -131,6 +131,7 @@ public final class JinraiManager {
         float slow = solo ? SLOW[Mth.clamp(level, 0, SLOW.length - 1)] : 0F;
 
         KatanaSoul.setStars(st, KatanaSoul.stars(st) - KatanaTechnique.JINRAI.starCost);
+        luckytail.katanacraft.enchant.KatanaEnchants.refundStars(p, st, KatanaTechnique.JINRAI.starCost);
         CombatState s = CombatManager.get(p);
         s.ultGauge = CombatManager.ULT_GAUGE_MAX;
         s.dirty = true;

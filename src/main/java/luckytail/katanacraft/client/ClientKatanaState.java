@@ -96,6 +96,23 @@ public final class ClientKatanaState {
         return i >= 0 && i < all.length ? all[i] : null;
     }
 
+    /** 奥義のクールタイムが終わる時刻（クライアントのワールド時刻、技ごと） */
+    private static long[] ougiEnd = new long[0];
+
+    public static void setOugiCooldowns(int[] remaining) {
+        net.minecraft.client.multiplayer.ClientLevel lv = net.minecraft.client.Minecraft.getInstance().level;
+        long now = lv != null ? lv.getGameTime() : 0;
+        ougiEnd = new long[remaining.length];
+        for (int i = 0; i < remaining.length; i++) ougiEnd[i] = remaining[i] > 0 ? now + remaining[i] : 0;
+    }
+
+    /** 奥義のクールタイムの残り（tick） */
+    public static long ougiRemaining(@javax.annotation.Nullable luckytail.katanacraft.soul.KatanaTechnique t) {
+        net.minecraft.client.multiplayer.ClientLevel lv = net.minecraft.client.Minecraft.getInstance().level;
+        if (t == null || lv == null || t.ordinal() >= ougiEnd.length || ougiEnd[t.ordinal()] == 0) return 0;
+        return Math.max(0, ougiEnd[t.ordinal()] - lv.getGameTime());
+    }
+
     /** その奥義を今放てるか */
     public static boolean techReady(@javax.annotation.Nullable luckytail.katanacraft.soul.KatanaTechnique t) {
         if (t == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU) {
@@ -103,7 +120,7 @@ public final class ClientKatanaState {
             return p != null && divineCapable() && !ultBusy && !jinrai && ultGauge >= 0.999F
                     && luckytail.katanacraft.soul.KatanaSoul.points(p.getMainHandItem()) >= luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL;
         }
-        return t != null && ultEquipped && !ultBusy && !jinrai && ultStars >= t.starCost && ultGauge >= 0.999F
+        return t != null && ultEquipped && !ultBusy && !jinrai && ultStars >= t.starCost && ultGauge >= 0.999F && ougiRemaining(t) <= 0
                 && (t != luckytail.katanacraft.soul.KatanaTechnique.CHIKURAI || ultStars < luckytail.katanacraft.soul.KatanaSoul.MAX_STARS);
     }
 

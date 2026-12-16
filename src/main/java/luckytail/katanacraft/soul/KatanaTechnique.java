@@ -36,6 +36,16 @@ public enum KatanaTechnique {
      * 空の門から雷を帯びた魂の糸を垂らして蜘蛛の巣を張る。触れた敵で爆ぜ、巣を伝って連鎖する
      */
     JOROGUMO("jorogumo", 3, KatanaTrait.RAIDEN, 3, 0, "katanacraft:meishi"),
+    /** 「冥糸・蜘蛛陣」: 足もとに蜘蛛の巣の魔法陣を張る。巣が敵の振動を感じ取り、近づく敵・飛んでくる攻撃に反撃する（回数の制限なし・時間で消える） */
+    KUMOJIN("kumojin", 1, KatanaTrait.SOUL_BIND, 2, 0),
+    /** 「冥糸・黄泉刃」: 死の刃。黒い斬撃を飛ばし、当たった敵の最大体力を削り、冥毒（防御無視のスリップ）を与える */
+    YOMIYAIBA("yomiyaiba", 2, KatanaTrait.SOUL_BIND, 2, 1),
+    /** 「冥糸・黄泉蜘蛛」: 黄泉から子蜘蛛の霊を呼ぶ。段階が上がると数が増え、刀の魂の量で強くなる */
+    YOMIGUMO("yomigumo", 2, KatanaTrait.SOUL_BIND, 2, 0),
+    /** 奥義「冥糸・月輪八脚」: 背から冥蜘蛛の脚を生やし、月の輪のような斬撃を周りへ撒き散らす */
+    GETSURIN("getsurin", 3, KatanaTrait.SOUL_BIND, 4, 1),
+    /** 奥義「冥糸・絡新婦」（本家）: 黄泉の門から魂の糸を垂らして巣を張る。爆ぜない。触れた敵に死の刃の傷を負わせ続ける */
+    JOROGUMO_MEISHI("jorogumo_meishi", 4, KatanaTrait.SOUL_BIND, 4, 0),
     /**
      * 奥義「神刻断ち」（刻断ちの上位）: 神格の間だけ撃てる。刻断ちを会得した刀・魂 SHINKOKU_SOUL 以上。
      * 技の台には出ない（装備しない）。神格の間は、この技だけが選ばれる。
@@ -62,6 +72,14 @@ public enum KatanaTechnique {
     @Nullable
     public final KatanaTrait trait;
     public final int starCost;
+
+    /**
+     * 名前に「奥義」が付く技。放つとクールタイム（コンフィグ ultimate.ougiCooldownSeconds、初期値5分）がかかる。
+     * 新しく「奥義・○○」を足した時は、ここにも足す。
+     */
+    public boolean isOugi() {
+        return this == TOKITACHI;
+    }
     public final int defaultBind;
     /** 系譜に必要な刀の id（null = 不要） */
     @Nullable

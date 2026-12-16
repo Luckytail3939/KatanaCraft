@@ -73,6 +73,9 @@ minecraft {
             property 'mixin.env.remapRefMap', 'true'
             property 'mixin.env.refMapRemappingFile', "${projectDir}/build/createSrgToMcp/output.srg"
 
+            // GeckoLib のお手本（クリーパーの見た目を差し替える例など）を開発環境で読み込まない
+            property 'geckolib.disable_examples', 'true'
+
 
             // Recommended logging level for the console
             // You can set various levels here.
@@ -132,6 +135,15 @@ repositories {
         url 'https://maven.kosmx.dev/'
     }
 
+    // JEI（Just Enough Items）の maven
+    maven {
+        name = "Jared's maven"
+        url = "https://maven.blamejared.com/"
+    }
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev"
+    }
     // Modrinth の maven（AAA Particles / Architectury API）
     maven {
         name "Modrinth"
@@ -161,6 +173,11 @@ dependencies {
 
     // TerraBlender: 漆椿の森を世界に出す（Forge の maven にある）
     implementation fg.deobf("com.github.glitchfiend:TerraBlender-forge:1.20.1-3.0.1.10")
+
+    // JEI: 鍛冶場の設計図や採取の方法を JEI に出す（JEI は入れなくても動く。開発環境では JEI も一緒に起動する）
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
 
     // Example mod dependency with JEI - using fg.deobf() ensures the dependency is remapped to your development mappings
     // The JEI API is declared for compile time use, while the full JEI artifact is used at runtime

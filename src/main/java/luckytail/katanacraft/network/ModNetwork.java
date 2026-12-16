@@ -63,8 +63,17 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(S2CJorogumoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(S2CJorogumoPacket::encode).decoder(S2CJorogumoPacket::new)
                 .consumerMainThread(S2CJorogumoPacket::handle).add();
+        CHANNEL.messageBuilder(S2CArachneWarnPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CArachneWarnPacket::encode).decoder(S2CArachneWarnPacket::new)
+                .consumerMainThread(S2CArachneWarnPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMeishiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMeishiPacket::encode).decoder(S2CMeishiPacket::new)
+                .consumerMainThread(S2CMeishiPacket::handle).add();
         CHANNEL.messageBuilder(C2SJinraiDashPacket.class, id++, NetworkDirection.PLAY_TO_SERVER)
                 .encoder(C2SJinraiDashPacket::encode).decoder(C2SJinraiDashPacket::new)
                 .consumerMainThread(C2SJinraiDashPacket::handle).add();
+        CHANNEL.messageBuilder(S2COugiCooldownPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2COugiCooldownPacket::encode).decoder(S2COugiCooldownPacket::new)
+                .consumerMainThread(S2COugiCooldownPacket::handle).add();
     }
 }

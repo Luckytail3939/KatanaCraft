@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/hizukuri",
+  "display": {
+    "icon": {
+      "item": "katanacraft:blade_tsuchioki"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.tsuchioki.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.tsuchioki.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_blade_tsuchioki": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:blade_tsuchioki"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_blade_tsuchioki"
+    ]
+  ]
+}

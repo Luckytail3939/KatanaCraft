@@ -1,0 +1,52 @@
+{
+  "parent": "katanacraft:katanacraft/tamahagane",
+  "display": {
+    "icon": {
+      "item": "katanacraft:kawagane"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.folding.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.folding.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_kawagane": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:kawagane"
+            ]
+          }
+        ]
+      }
+    },
+    "has_shingane": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:shingane"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_kawagane"
+    ],
+    [
+      "has_shingane"
+    ]
+  ]
+}

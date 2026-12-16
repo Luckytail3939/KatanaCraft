@@ -2180,8 +2180,8 @@ public final class ShinkokuClient {
         }
     }
 
-    private static final net.minecraft.resources.ResourceLocation TITLE_JA = new net.minecraft.resources.ResourceLocation(Katanacraft.MODID, "textures/gui/shinkoku_title_ja.png");
-    private static final net.minecraft.resources.ResourceLocation TITLE_EN = new net.minecraft.resources.ResourceLocation(Katanacraft.MODID, "textures/gui/shinkoku_title_en.png");
+    private static final net.minecraft.resources.ResourceLocation TITLE_JA = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/gui/shinkoku_title_ja.png");
+    private static final net.minecraft.resources.ResourceLocation TITLE_EN = net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/gui/shinkoku_title_en.png");
     private static final float TITLE_LEN = 42F;
     /** 文字と文字の境目（画像の横 0〜1） */
     private static final float[] SPLIT_JA = {0.25F, 0.495F, 0.789F};

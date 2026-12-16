@@ -1,0 +1,7 @@
+{
+  "type": "katanacraft:meikumo_nest",
+  "biomes": "#katanacraft:has_structure/meikumo_nest",
+  "step": "surface_structures",
+  "spawn_overrides": {},
+  "terrain_adaptation": "none"
+}

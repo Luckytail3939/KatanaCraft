@@ -99,7 +99,9 @@ public final class ShinkokuManager {
         // 魂をすべて使う（会得した技・特性・系譜は残る）
         ItemStack st = p.getMainHandItem();
         KatanaSoul.getOrCreate(st).putInt("Points", 0);
+        int spentStars = KatanaSoul.stars(st);
         KatanaSoul.setStars(st, 0);
+        luckytail.katanacraft.enchant.KatanaEnchants.refundStars(p, st, spentStars);
         CombatState s = CombatManager.get(p);
         s.ultGauge = 0F;
         s.dirty = true;

@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/strong_magnet",
+  "display": {
+    "icon": {
+      "item": "katanacraft:iron_sand"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.iron_sand.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.iron_sand.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_iron_sand": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:iron_sand"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_iron_sand"
+    ]
+  ]
+}

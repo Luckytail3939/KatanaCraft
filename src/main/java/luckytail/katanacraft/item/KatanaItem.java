@@ -50,6 +50,27 @@ public abstract class KatanaItem extends SwordItem {
         return 5;
     }
 
+    /** 抜刀した状態で固有技を始めたとき、先に納刀する（刀身が鞘に収まる）tick（-1 = 納刀しない） */
+    public int getArtPreSheatheTick() {
+        return -1;
+    }
+
+    /** 固有技の始めから、低く構える（視点が下がる）tick 数 */
+    public int getArtCrouchTicks() {
+        return 0;
+    }
+
+    /** 固有技のこの tick に、攻撃を受けないか */
+    public boolean isArtInvulnerable(int tick) {
+        return false;
+    }
+
+    /** 固有技の一人称ビューモデルの動き（null = ビューモデルを使わない） */
+    @javax.annotation.Nullable
+    public String fpArtClip(boolean drawn) {
+        return null;
+    }
+
     /** 固有技で、刀身が鞘に収まる（手→腰）tick */
     public int getArtSheatheTick() {
         return getArtDuration() - 4;

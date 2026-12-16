@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/magnet_core",
+  "display": {
+    "icon": {
+      "item": "katanacraft:strong_magnet"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.strong_magnet.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.strong_magnet.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_strong_magnet": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:strong_magnet"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_strong_magnet"
+    ]
+  ]
+}

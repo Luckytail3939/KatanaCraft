@@ -40,4 +40,12 @@ public class ModEffects {
     /** 雷の反動: 紫電・迅雷降臨の後、最大体力が減る（牛乳では消えない） */
     public static final RegistryObject<MobEffect> JINRAI_BACKLASH = EFFECTS.register("jinrai_backlash",
             luckytail.katanacraft.effect.JinraiBacklashEffect::new);
+
+    /** 魂蝕: 冥糸の死の刃の傷。最大体力が割合で減る（時間で戻る。牛乳では消えない） */
+    public static final RegistryObject<MobEffect> SOUL_ROT = EFFECTS.register("soul_rot",
+            luckytail.katanacraft.effect.SoulRotEffect::new);
+
+    /** 冥毒: 防御を無視する魂のスリップダメージ（牛乳では消えない） */
+    public static final RegistryObject<MobEffect> SOUL_POISON = EFFECTS.register("soul_poison",
+            luckytail.katanacraft.effect.SoulPoisonEffect::new);
 }

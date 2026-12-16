@@ -41,7 +41,7 @@ import java.util.List;
  *  1段目（納刀から）  → 「iai」（抜き付け → 袈裟斬り → 左下の残心）→ 「idle_drawn」
  *  1段目（抜刀中）    → 「light_1_drawn」（振りかぶって袈裟斬り）→ 「idle_drawn」
  *  2段目              → 「light_2」（左下から右上へ斬り上げ）→ 「idle_2」（右上の残心）
- *  3段目              → 「light_3c」（両手で上段 → 唐竹割り → 血振り）→ 「ready」で構えて待つ → 納刀の通知で「sheathe_r」
+ *  3段目              → 「light_3c」（両手で上段 → 唐竹割り）→ 「ready」で構えて待つ → 納刀の通知で「sheathe_r」
  *  納刀（1段目の後）   → 「sheathe」 / （2段目の後）→ 「sheathe_2」（刃を右へ → 血振り → 峰を鞘口に滑らせて納刀）
  *  それ以外の動き（溜め・技・奥義・ガードなど）が来たら、すぐ今までの表示に戻す。
  *
@@ -58,10 +58,10 @@ public final class FpViewmodel implements GeoAnimatable {
     private static final List<String> CLIPS = List.of("iai", "light_1_drawn", "light_2", "light_3", "light_3c", "heavy", "heavy_drawn",
             "flurry", "flurry_drawn", "dash", "dash_drawn", "guard", "parry", "guard_hit", "guard_break",
             "idle_drawn", "idle_2", "idle_h", "rest_1", "rest_2", "rest_h", "rest_g", "low", "ready",
-            "sheathe", "sheathe_2", "sheathe_h", "sheathe_low", "sheathe_r");
+            "sheathe", "sheathe_2", "sheathe_h", "sheathe_low", "sheathe_r", "art_uchi", "art_uchi_drawn");
     /** 最後まで再生したら一人称ビューモデルを終える動き（納刀まで含む） */
     private static final List<String> ENDING = List.of("sheathe", "sheathe_2", "sheathe_h", "sheathe_low", "sheathe_r", "light_3",
-            "flurry", "flurry_drawn", "dash", "dash_drawn");
+            "flurry", "flurry_drawn", "dash", "dash_drawn", "art_uchi", "art_uchi_drawn");
     /** ガードの構え中の動き（ガードを押している間は、これ以外ならガードの構えに切り替える） */
     private static final List<String> GUARD_SET = List.of("guard", "parry", "guard_hit", "guard_break");
     /** 刀身の軌跡で斬撃を見せる動き */
@@ -87,6 +87,7 @@ public final class FpViewmodel implements GeoAnimatable {
             case "light_3" -> 14.5;   // 唐竹割り・血振りまで
             case "flurry", "flurry_drawn" -> 0.0;   // 燕返しは三方向の弧（ClientSlashFx）で見せる
             case "dash", "dash_drawn" -> 27.5;
+            case "art_uchi", "art_uchi_drawn" -> 23.5;   // 抜き打ち・血振りまで
             default -> Double.MAX_VALUE;
         };
     }
@@ -102,6 +103,7 @@ public final class FpViewmodel implements GeoAnimatable {
             case "sheathe_r" -> 19.0;
             case "flurry", "flurry_drawn" -> 23.3;
             case "dash", "dash_drawn" -> 37.3;
+            case "art_uchi", "art_uchi_drawn" -> 31.6;
             default -> -1;
         };
     }
@@ -142,7 +144,7 @@ public final class FpViewmodel implements GeoAnimatable {
             // 攻撃の後: 少し残心 → 普段の剣の持ち方で構えて待つ（パリィの後と同じ）
             case "iai", "light_1_drawn", "guard_break" -> List.of(st(name, O), st("rest_1", O), st("ready", L));
             case "light_2" -> List.of(st(name, O), st("rest_2", O), st("ready", L));
-            // 3段目: 唐竹割り → 血振り → そのまま構えて待つ（少し後に納刀）
+            // 3段目: 唐竹割り → そのまま構えて待つ（少し後に血振りして納刀）
             case "light_3c" -> List.of(st(name, O), st("ready", L));
             case "heavy", "heavy_drawn" -> List.of(st(name, O), st("rest_h", O), st("ready", L));
             case "rest_1", "rest_2", "rest_h" -> List.of(st(name, O), st("ready", L));
@@ -192,8 +194,10 @@ public final class FpViewmodel implements GeoAnimatable {
     /** 自分の一人称で、この動きの斬撃をビューモデルの軌跡で見せているか（固定の弧は出さない） */
     public static boolean ownsSlash(Player player, KatanaAction action) {
         Minecraft mc = Minecraft.getInstance();
-        return player == mc.player && active() && mc.options.getCameraType().isFirstPerson()
-                && SLASHES.contains(action);
+        if (player != mc.player || !enabled || !mc.options.getCameraType().isFirstPerson()) return false;
+        // 固有技: ビューモデルの動きがある刀なら、刀身の軌跡で見せる（この通知の後で動きが始まる）
+        if (action == KatanaAction.ART) return player.getMainHandItem().getItem() instanceof KatanaItem k && k.fpArtClip(false) != null;
+        return active() && SLASHES.contains(action);
     }
 
     public static void stop() {
@@ -228,6 +232,15 @@ public final class FpViewmodel implements GeoAnimatable {
             }
             case DASH_STORM -> {
                 start(drawn ? "dash_drawn" : "dash");
+                return true;
+            }
+            case ART -> {
+                String c = player.getMainHandItem().getItem() instanceof KatanaItem k ? k.fpArtClip(drawn) : null;
+                if (c == null) {
+                    stop();
+                    return false;
+                }
+                start(c);
                 return true;
             }
             case PARRY -> {

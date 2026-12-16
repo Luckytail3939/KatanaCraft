@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/iron_sand",
+  "display": {
+    "icon": {
+      "item": "katanacraft:tamahagane"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.tamahagane.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.tamahagane.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tamahagane": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:tamahagane"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_tamahagane"
+    ]
+  ]
+}

@@ -304,7 +304,7 @@ public final class UltClient {
         // 溜め
         chargeO = charge;
         if (canCharge(mc)) {
-            charge = Math.min(1F, charge + 1F / CHARGE_TICKS);
+            charge = Math.min(1F, charge + 1F / luckytail.katanacraft.enchant.KatanaEnchants.chargeTicks(p, CHARGE_TICKS));
             if (charge < 1F && p.tickCount % 3 == 0) {
                 double a = p.getRandom().nextDouble() * Math.PI * 2;
                 p.level().addParticle(ParticleTypes.END_ROD, p.getX() + Math.cos(a) * 1.2, p.getY() + 0.1, p.getZ() + Math.sin(a) * 1.2,
@@ -421,7 +421,8 @@ public final class UltClient {
             event.setCanceled(true); // 奥義の間は持ち替えない
             return;
         }
-        // シフト + ホイール: 八芒星の次の星（技）を選ぶ
+        // シフト + ホイール: 八芒星の次の星（技）を選ぶ（技の円で選ぶ設定の時は使わない）
+        if (luckytail.katanacraft.ClientConfig.radial()) return;
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer p = mc.player;
         if (p == null || mc.screen != null || !p.isShiftKeyDown() || p.isSpectator() || sent) return;
@@ -433,6 +434,29 @@ public final class UltClient {
         ClientKatanaState.selectedSlot = Math.floorMod(ClientKatanaState.selectedSlot + dir, slots.size());
         ClientKatanaState.selectTime = ClientKatanaState.clientTicks;
         lockedId = -1;
-        p.playSound(net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT, 0.5F, 1.6F + ClientKatanaState.selectedSlot * 0.05F);
+        playSelectSound(p, slots.get(ClientKatanaState.selectedSlot));
+    }
+
+    /** 技ごとに違う選択音（戦いの最中でも耳で分かるように） */
+    public static void playSelectSound(LocalPlayer p, luckytail.katanacraft.soul.KatanaTechnique t) {
+        net.minecraft.sounds.SoundEvent s;
+        float v, pitch;
+        switch (t) {
+            case TOKITACHI -> { s = net.minecraft.sounds.SoundEvents.BELL_BLOCK; v = 0.6F; pitch = 1.4F; }             // 時の鐘
+            case JINRAI -> { s = net.minecraft.sounds.SoundEvents.LIGHTNING_BOLT_IMPACT; v = 0.35F; pitch = 1.9F; }     // 雷
+            case CHIKURAI -> { s = net.minecraft.sounds.SoundEvents.RESPAWN_ANCHOR_CHARGE; v = 0.6F; pitch = 1.6F; }    // 溜める
+            case RAIKYO -> { s = net.minecraft.sounds.SoundEvents.SHIELD_BLOCK; v = 0.7F; pitch = 1.5F; }               // 鏡・受け
+            case GOKUJIRAISOU -> { s = net.minecraft.sounds.SoundEvents.ANVIL_LAND; v = 0.3F; pitch = 1.8F; }           // 磁力・金属
+            case RAIEI -> { s = net.minecraft.sounds.SoundEvents.ILLUSIONER_MIRROR_MOVE; v = 0.7F; pitch = 1.2F; }      // 分身
+            case JOROGUMO -> { s = net.minecraft.sounds.SoundEvents.SPIDER_AMBIENT; v = 0.6F; pitch = 1.4F; }          // 雷の蜘蛛
+            case KUMOJIN -> { s = net.minecraft.sounds.SoundEvents.ENCHANTMENT_TABLE_USE; v = 0.8F; pitch = 1.0F; }     // 魔法陣
+            case YOMIYAIBA -> { s = net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP; v = 0.7F; pitch = 0.7F; }     // 斬撃
+            case YOMIGUMO -> { s = net.minecraft.sounds.SoundEvents.SILVERFISH_AMBIENT; v = 0.6F; pitch = 1.3F; }       // 子蜘蛛
+            case GETSURIN -> { s = net.minecraft.sounds.SoundEvents.SOUL_ESCAPE; v = 1.0F; pitch = 0.8F; }              // 冥蜘蛛の脚
+            case JOROGUMO_MEISHI -> { s = net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT; v = 0.9F; pitch = 1.0F; }  // 黄泉の門
+            case SHINKOKU -> { s = net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT; v = 0.8F; pitch = 0.6F; }
+            default -> { s = net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT; v = 0.5F; pitch = 1.6F; }
+        }
+        p.playSound(s, v, pitch);
     }
 }

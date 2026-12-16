@@ -25,7 +25,12 @@ public final class ClientPoseControl {
 
     /** 突進連撃の開始時に呼ぶ */
     public static void startDashCrouch() {
-        crouchUntil = ClientKatanaState.clientTicks + KatanaMoves.DASH_CROUCH_TICKS;
+        startCrouch(KatanaMoves.DASH_CROUCH_TICKS);
+    }
+
+    /** ticks の間、低く構える（固有技など） */
+    public static void startCrouch(int ticks) {
+        crouchUntil = ClientKatanaState.clientTicks + ticks;
     }
 
     @SubscribeEvent

@@ -41,6 +41,26 @@ public final class FxTypes extends RenderType {
                     .setCullState(NO_CULL)
                     .createCompositeState(false));
 
+    /** 地面に描く印（予告の円など）: 半透明の色だけ。地面より少し手前に描いて、ちらつかない。描いた順に重なる（並べ替えない） */
+    public static final RenderType GROUND = create("katanacraft_ground", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+            16384, false, false, CompositeState.builder()
+                    .setShaderState(POSITION_COLOR_SHADER)
+                    .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    .createCompositeState(false));
+
+    /** 地面に描く光（足し合わせて光る） */
+    public static final RenderType GROUND_GLOW = create("katanacraft_ground_glow", DefaultVertexFormat.POSITION_COLOR, VertexFormat.Mode.QUADS,
+            4096, false, false, CompositeState.builder()
+                    .setShaderState(RENDERTYPE_LIGHTNING_SHADER)
+                    .setTransparencyState(LIGHTNING_TRANSPARENCY)
+                    .setWriteMaskState(COLOR_WRITE)
+                    .setCullState(NO_CULL)
+                    .setLayeringState(VIEW_OFFSET_Z_LAYERING)
+                    .createCompositeState(false));
+
     /**
      * 焦げ跡: 半透明で、奥行きを書かない（跡どうしが重なっても、奥行きの取り合いでちらつかない。描いた順に重なる）
      */

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:spring_feature",
+  "config": {
+    "state": {
+      "Name": "minecraft:water",
+      "Properties": {
+        "falling": "true"
+      }
+    },
+    "requires_block_below": false,
+    "rock_count": 4,
+    "hole_count": 1,
+    "valid_blocks": [
+      "minecraft:deepslate",
+      "minecraft:tuff",
+      "minecraft:calcite",
+      "minecraft:stone",
+      "minecraft:moss_block",
+      "minecraft:dirt",
+      "minecraft:mossy_cobblestone",
+      "katanacraft:meikai_moss",
+      "katanacraft:meifu_soil",
+      "minecraft:clay"
+    ]
+  }
+}

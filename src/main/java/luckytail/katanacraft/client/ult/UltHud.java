@@ -161,6 +161,7 @@ public final class UltHud {
             float size = 20F * scale;
             float tint = ok ? 1F : 0.7F;
             RenderSystem.enableBlend();
+            RenderSystem.defaultBlendFunc();
             RenderSystem.setShaderColor(tint, tint, ok ? 1F : 0.85F, alpha);
             g.pose().pushPose();
             g.pose().translate(cx - size / 2F, cy - size / 2F, 0);
@@ -169,6 +170,24 @@ public final class UltHud {
                     0, 0, 0F, 0F, 32, 32, 32, 32);
             g.pose().popPose();
             RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        }
+
+        // 奥義のクールタイムの残り（技のアイコンの上）
+        if (icon != null && !ClientKatanaState.jinrai) {
+            long cd = ClientKatanaState.ougiRemaining(icon);
+            if (cd > 0) {
+                String s = luckytail.katanacraft.combat.OugiCooldown.format(cd);
+                g.pose().pushPose();
+                g.pose().translate(cx, cy - 3, 0);
+                g.pose().scale(0.6F, 0.6F, 1F);
+                g.drawString(mc.font, s, -mc.font.width(s) / 2, 0, 0xFFFF9090, true);
+                g.pose().popPose();
+            }
+        }
+
+        // いま溜まっている八芒星の数（魔法陣の下。シフトで選んでいる間だけ。技の円の時は円の上に出す）
+        if (choosing && !luckytail.katanacraft.ClientConfig.radial()) {
+            TechniqueRadialScreen.drawStarCount(g, mc, cx, cy + R - 5F, 0.55F, 1F);
         }
 
         // 選んでいる技の名前（魔法陣の上）
@@ -188,9 +207,16 @@ public final class UltHud {
         else if (divine && !ClientKatanaState.divineCapable()) hint = Component.translatable("gui.katanacraft.ult.divine_no_toki");
         else if (divine && luckytail.katanacraft.soul.KatanaSoul.points(p.getMainHandItem()) < luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL)
             hint = Component.translatable("gui.katanacraft.ult.divine_no_soul", luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL);
+        else if (choosing && sel != null && ClientKatanaState.ougiRemaining(sel) > 0)
+            hint = Component.translatable("gui.katanacraft.ult.ougi_cooldown", luckytail.katanacraft.combat.OugiCooldown.format(ClientKatanaState.ougiRemaining(sel)));
         else if (charge >= 1F) hint = Component.translatable("gui.katanacraft.ult.release");
         else if (ready) hint = Component.translatable("gui.katanacraft.ult.charge");
-        else if (choosing && slots.size() > 1) hint = Component.translatable("gui.katanacraft.ult.select");
+        else if (choosing && slots.size() > 1) {
+            // 技の選び方の設定に合わせる（技の円の時は、割り当てたキーの名前を出す）
+            hint = luckytail.katanacraft.ClientConfig.radial()
+                    ? Component.translatable("gui.katanacraft.ult.select_radial", luckytail.katanacraft.client.ClientKeys.TECH_WHEEL.getTranslatedKeyMessage())
+                    : Component.translatable("gui.katanacraft.ult.select");
+        }
         if (hint != null) {
             g.pose().pushPose();
             g.pose().translate(cx, cy - R - 8, 0);

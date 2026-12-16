@@ -29,6 +29,11 @@ public final class CombatEvents {
     /** 弾き判定（攻撃そのものを無効化） */
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onLivingAttack(LivingAttackEvent event) {
+        if (event.getEntity() instanceof ServerPlayer sp && CombatManager.artInvulnerable(sp)
+                && !event.getSource().is(net.minecraft.tags.DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            event.setCanceled(true); // 技で駆け抜けている間は攻撃を受けない
+            return;
+        }
         if (event.getEntity() instanceof ServerPlayer sp && CombatManager.tryParry(sp, event.getSource())) {
             event.setCanceled(true);
         }

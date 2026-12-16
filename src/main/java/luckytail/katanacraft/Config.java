@@ -47,8 +47,13 @@ public class Config {
 
     // ---- 奥義 ----
     public static final ForgeConfigSpec.BooleanValue ULT_SHOW_TITLE;
+    public static final ForgeConfigSpec.IntValue OUGI_COOLDOWN_SECONDS;
     public static final ForgeConfigSpec.BooleanValue JINRAI_CRACKED_HEARTS;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> GOKU_BLACKLIST;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> SOUL_THREAD_PULLABLE;
+    public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> SOUL_THREAD_ANCHORS;
+    public static final ForgeConfigSpec.DoubleValue SOUL_THREAD_SMALL_SIZE;
+    public static final ForgeConfigSpec.BooleanValue NETHER_PORTAL_LOCK;
     public static final ForgeConfigSpec.BooleanValue JINRAI_SLOW_TIME;
     public static final ForgeConfigSpec.IntValue JINRAI_MAX_HEARTS_LOST;
     public static final ForgeConfigSpec.IntValue JINRAI_MAX_PENALTY_SECONDS;
@@ -118,6 +123,9 @@ public class Config {
         BUILDER.push("ultimate");
         ULT_SHOW_TITLE = BUILDER.comment("奥義の技名（理外・刻断ち）を画面に出すか。false にすると、納刀の後すぐに時が動き出す")
                 .define("showTitle", true);
+        OUGI_COOLDOWN_SECONDS = BUILDER.comment("名前に「奥義」が付く技（奥義・刻断ちなど）を放った後、もう一度放てるまでの秒数。",
+                        "奥義ゲージ・八芒星の条件とは別にかかる。0 でクールタイムなし")
+                .defineInRange("ougiCooldownSeconds", 300, 0, 3600);
         BUILDER.pop();
 
         BUILDER.push("gokujiraisou");
@@ -126,6 +134,23 @@ public class Config {
                 .defineListAllowEmpty("uncarriable", java.util.List.of("minecraft:ender_dragon", "minecraft:wither", "minecraft:warden",
                         "minecraft:elder_guardian", "minecraft:ravager", "minecraft:ghast", "minecraft:iron_golem", "minecraft:giant",
                         "katanacraft:raiju"), o -> o instanceof String);
+        BUILDER.pop();
+
+        BUILDER.push("soulThread");
+        SOUL_THREAD_PULLABLE = BUILDER.comment("冥糸の固有技「魂縫い」で、大きさに関係なく自分のもとへ引き寄せられる敵。",
+                        "エンティティID（例: minecraft:iron_golem）か、#付きのタグ（例: #minecraft:raiders）")
+                .defineListAllowEmpty("pullable", java.util.List.of(), o -> o instanceof String);
+        SOUL_THREAD_ANCHORS = BUILDER.comment("魂縫いで、大きさに関係なく引き寄せられず、自分が引っ張られる敵（書き方は pullable と同じ）。",
+                        "両方に書いた場合は、こちらが優先")
+                .defineListAllowEmpty("anchors", java.util.List.of(), o -> o instanceof String);
+        SOUL_THREAD_SMALL_SIZE = BUILDER.comment("上の一覧に無い敵は、体の大きさ（幅×幅×高さ）がこれ以下なら引き寄せ、これより大きければ自分が引っ張られる。",
+                        "目安: ゾンビ 0.7 / クモ 1.8 / アイアンゴーレム 5.3")
+                .defineInRange("smallSize", 1.3, 0.0, 1000.0);
+        BUILDER.pop();
+
+        BUILDER.push("meikai");
+        NETHER_PORTAL_LOCK = BUILDER.comment("火打石などでネザーゲートを開けなくするか（冥界の最下層の「冥府の炎」でだけ開く）")
+                .define("netherPortalLock", true);
         BUILDER.pop();
 
         BUILDER.push("jinrai");

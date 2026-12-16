@@ -632,31 +632,57 @@ public class ForgeScreen extends AbstractContainerScreen<ForgeMenu> {
     // ---- 刀身の形（画面座標） ----
     private float bladeX(float u) { return leftPos + CANVAS_X + 4 + u * (CANVAS_W - 8); }
     private float bladeU(double mx) { return (float) ((mx - leftPos - CANVAS_X - 4) / (CANVAS_W - 8)); }
-    /** 刃先の線（反りで中ほどが上がる） */
-    private float edgeY(float u) { return topPos + CANVAS_Y + 52 - 12F * Mth.sin((float) Math.PI * u); }
+    private static final float B_ROOT = 12F, B_TIP = 8F, KISSAKI = 0.87F;
+    private static float straightWidth(float u) { return B_ROOT - (B_ROOT - B_TIP) * (u - TANG) / (1F - TANG); }
+    /** 刃先の線（ゆるやかな反りで先が少し上がる。切先では刃が棟へ向かって反り上がる） */
+    private float edgeY(float u) {
+        float e = topPos + CANVAS_Y + 52 - 3F * u - 7.5F * Mth.sin((float) Math.PI * u);
+        if (u > KISSAKI) e -= straightWidth(u) - bladeWidth(u);
+        return e;
+    }
     /** 刀身の幅（元幅→先幅、切先で細くなる）。茎は細い */
     private float bladeWidth(float u) {
-        if (u < TANG) return 9F;
-        if (u < 0.86F) return 20F - 6F * (u - TANG) / (0.86F - TANG);
-        return 14F * (float) Math.pow(Math.max(0F, 1F - (u - 0.86F) / 0.14F), 0.6);
+        if (u < TANG) return B_ROOT * 0.55F;
+        if (u < KISSAKI) return straightWidth(u);
+        return straightWidth(KISSAKI) * (float) Math.pow(Math.max(0F, 1F - (u - KISSAKI) / (1F - KISSAKI)), 0.75);
     }
 
+    /** 刀身（アイコンと同じドット絵の描き方: 黒い縁・棟・鎬・地・刃文・白く光る刃先） */
     private void drawBlade(GuiGraphics g) {
         int x0 = Math.round(bladeX(0)), x1 = Math.round(bladeX(1));
         for (int px = x0; px < x1; px++) {
             float u = (px - bladeX(0)) / (CANVAS_W - 8);
             float edge = edgeY(u), w = bladeWidth(u);
-            int bottom = Math.round(u < TANG ? edge - 3 : edge), top = Math.round(edge - (u < TANG ? 3 + w : w));
-            if (u < TANG) { g.fill(px, top, px + 1, bottom, 0xFF3A3530); continue; }
-            int mid = Math.round(edge - w * 0.38F);
-            g.fill(px, top, px + 1, mid, 0xFF8E939C);         // 地（平地）
-            g.fill(px, mid, px + 1, bottom, 0xFFC6CBD3);      // 刃
-            g.fill(px, top, px + 1, top + 1, 0xFF5A5E66);     // 棟
+            if (u < TANG) { // 茎（なかご）: 錆びた鉄、鑢目、目釘穴
+                int bottom = Math.round(edge - 2), top = Math.round(edge - 2 - w);
+                g.fill(px, top - 1, px + 1, bottom + 1, 0xFF141216);
+                g.fill(px, top, px + 1, bottom, (px & 1) == 0 ? 0xFF4A3A30 : 0xFF3E3028);
+                g.fill(px, top, px + 1, top + 1, 0xFF5E4A3C);
+                continue;
+            }
+            int top = Math.round(edge - w), bottom = Math.round(edge);
+            if (bottom - top < 1) bottom = top + 1;
+            int shinogi = Math.round(edge - w * 0.6F);
+            int hamon = Math.round(edge - w * (0.32F + 0.07F * Mth.sin(px * 0.5F) + 0.03F * Mth.sin(px * 0.17F + 1.2F)));
+            g.fill(px, top - 1, px + 1, bottom + 1, 0xFF141216);              // 縁
+            g.fill(px, top, px + 1, shinogi, 0xFF6E7480);                     // 鎬地（暗め）
+            g.fill(px, shinogi, px + 1, bottom, 0xFFAEB4C0);                  // 地
+            g.fill(px, Math.max(shinogi, hamon), px + 1, bottom, 0xFFD8DCE6); // 刃文から先（白い）
+            g.fill(px, top, px + 1, top + 1, 0xFF484C56);                     // 棟
+            if (shinogi > top && shinogi < bottom) g.fill(px, shinogi, px + 1, shinogi + 1, 0xFF8C929E); // 鎬筋
+            g.fill(px, bottom - 1, px + 1, bottom, 0xFFF6F8FC);               // 刃先の光
         }
-        // はばき
+        // 目釘穴
+        int mx = Math.round(bladeX(TANG * 0.45F));
+        float me = edgeY(TANG * 0.45F);
+        g.fill(mx - 1, Math.round(me - 2 - bladeWidth(0) / 2F) - 1, mx + 1, Math.round(me - 2 - bladeWidth(0) / 2F) + 1, 0xFF141216);
+        // はばき（金。上に光）
         int hx = Math.round(bladeX(TANG));
         float e = edgeY(TANG);
-        g.fill(hx - 2, Math.round(e - 22), hx + 1, Math.round(e + 1), 0xFFC89A3A);
+        int ht = Math.round(e - bladeWidth(TANG + 0.001F) - 2), hb = Math.round(e + 1);
+        g.fill(hx - 3, ht - 1, hx + 2, hb + 1, 0xFF141216);
+        g.fill(hx - 2, ht, hx + 1, hb, 0xFFC89A3A);
+        g.fill(hx - 2, ht, hx - 1, hb, 0xFFF0CC70);
     }
 
     private void canvasFrame(GuiGraphics g, int x, int y) {
@@ -684,7 +710,7 @@ public class ForgeScreen extends AbstractContainerScreen<ForgeMenu> {
     private static final String[] CLAY_TOOL_KEYS = {"dish", "dab", "spatula", "scrape"};
 
     private int clayRadius() {
-        return switch (clayTool) { case 1 -> 4; case 2 -> 7; default -> 5; };
+        return switch (clayTool) { case 1 -> 3; case 2 -> 5; default -> 4; };
     }
 
     private void drawClayCanvas(GuiGraphics g, int x, int y, int mx, int my) {

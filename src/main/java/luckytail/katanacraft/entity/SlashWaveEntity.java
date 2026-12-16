@@ -38,6 +38,14 @@ public class SlashWaveEntity extends Projectile {
     private static final EntityDataAccessor<Float> SCALE =
             SynchedEntityData.defineId(SlashWaveEntity.class, EntityDataSerializers.FLOAT);
 
+    /** 冥糸・黄泉刃（死の刃）の黒い斬撃か */
+    private static final EntityDataAccessor<Boolean> DARK =
+            SynchedEntityData.defineId(SlashWaveEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final DustParticleOptions BLACK = new DustParticleOptions(new Vector3f(0.05F, 0.0F, 0.06F), 1.8F);
+    private static final DustParticleOptions CRIMSON = new DustParticleOptions(new Vector3f(0.6F, 0.05F, 0.22F), 1.2F);
+    /** 死の刃の冥毒の強さ */
+    private int blightAmp = -1;
+
     private float damage = 8.0F;
     private float cachedScale; // 当たり判定サイズ計算用（0 = 未設定 → 1倍）
     private final Set<Integer> hitEntities = new HashSet<>();
@@ -54,6 +62,7 @@ public class SlashWaveEntity extends Projectile {
     @Override
     protected void defineSynchedData() {
         this.entityData.define(SCALE, 1.0F);
+        this.entityData.define(DARK, false);
     }
 
     /** 光波の大きさ（見た目・当たり判定の両方に効く）。スポーン前に設定する */
@@ -61,6 +70,16 @@ public class SlashWaveEntity extends Projectile {
         this.entityData.set(SCALE, scale);
         this.cachedScale = scale;
         refreshDimensions();
+    }
+
+    /** 死の刃にする（当たった敵に魂蝕・冥毒） */
+    public void setDeathBlade(int poisonAmp) {
+        this.entityData.set(DARK, true);
+        this.blightAmp = poisonAmp;
+    }
+
+    public boolean isDark() {
+        return this.entityData.get(DARK);
     }
 
     public float getWaveScale() {
@@ -90,6 +109,13 @@ public class SlashWaveEntity extends Projectile {
     public void tick() {
         super.tick();
         Vec3 motion = getDeltaMovement();
+        // 回転も飛ぶ方向に合わせ続ける
+        if (motion.lengthSqr() > 1.0E-6) {
+            setYRot((float) (net.minecraft.util.Mth.atan2(-motion.x, motion.z) * (180F / Math.PI)));
+            setXRot((float) (-net.minecraft.util.Mth.atan2(motion.y, motion.horizontalDistance()) * (180F / Math.PI)));
+            yRotO = getYRot();
+            xRotO = getXRot();
+        }
 
         if (!level().isClientSide) {
             if (tickCount > LIFETIME) {
@@ -101,8 +127,13 @@ public class SlashWaveEntity extends Projectile {
             BlockPos next = BlockPos.containing(position().add(motion).add(0, 0.6, 0));
             if (!level().getBlockState(next).getCollisionShape(level(), next).isEmpty()) {
                 ServerLevel sl = (ServerLevel) level();
-                sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 0.6, getZ(), 30, 0.8, 0.3, 0.8, 0.3);
-                sl.sendParticles(PURPLE, getX(), getY() + 0.6, getZ(), 20, 0.8, 0.3, 0.8, 0.0);
+                if (isDark()) {
+                    sl.sendParticles(ParticleTypes.SOUL, getX(), getY() + 0.6, getZ(), 20, 0.8, 0.3, 0.8, 0.05);
+                    sl.sendParticles(BLACK, getX(), getY() + 0.6, getZ(), 24, 0.8, 0.3, 0.8, 0.0);
+                } else {
+                    sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, getX(), getY() + 0.6, getZ(), 30, 0.8, 0.3, 0.8, 0.3);
+                    sl.sendParticles(PURPLE, getX(), getY() + 0.6, getZ(), 20, 0.8, 0.3, 0.8, 0.0);
+                }
                 level().playSound(null, getX(), getY(), getZ(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.4F, 1.8F);
                 discard();
                 return;
@@ -114,6 +145,12 @@ public class SlashWaveEntity extends Projectile {
         setPos(getX() + motion.x, getY() + motion.y, getZ() + motion.z);
     }
 
+    /** 跳ね返された: 当てた相手の記録を消し、撃った相手にも当たるようにする。寿命も少し延ばす */
+    public void onDeflected() {
+        hitEntities.clear();
+        tickCount = Math.max(0, tickCount - 20);
+    }
+
     private void hitAlongPath(Vec3 motion) {
         Entity owner = getOwner();
         AABB sweep = getBoundingBox().expandTowards(motion).inflate(0.3);
@@ -121,6 +158,8 @@ public class SlashWaveEntity extends Projectile {
                 t -> t != owner && t.isAlive() && !t.isSpectator() && !hitEntities.contains(t.getId())
                         && (owner == null || !owner.isAlliedTo(t))
                         && !(t instanceof TamableAnimal ta && owner instanceof LivingEntity ol && ta.isOwnedBy(ol)))) {
+            // 矢返し: 刀を構えたプレイヤーには、当てる前に跳ね返されることがある
+            if (e instanceof net.minecraft.server.level.ServerPlayer sp && luckytail.katanacraft.enchant.DeflectionEvents.tryDeflect(sp, this)) return;
             hitEntities.add(e.getId());
             e.invulnerableTime = 0;
             DamageSource src = damageSources().mobProjectile(this, owner instanceof LivingEntity le ? le : null);
@@ -131,8 +170,14 @@ public class SlashWaveEntity extends Projectile {
                 }
                 Vec3 dir = motion.normalize();
                 e.knockback(0.5, -dir.x, -dir.z);
-                ((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK,
-                        e.getX(), e.getY(0.6), e.getZ(), 12, 0.2, 0.3, 0.2, 0.3);
+                if (blightAmp >= 0) {
+                    luckytail.katanacraft.effect.Deathblight.apply(e, blightAmp);
+                    ((ServerLevel) level()).sendParticles(ParticleTypes.SOUL, e.getX(), e.getY(0.6), e.getZ(), 10, 0.3, 0.4, 0.3, 0.04);
+                    ((ServerLevel) level()).sendParticles(CRIMSON, e.getX(), e.getY(0.6), e.getZ(), 14, 0.3, 0.4, 0.3, 0);
+                } else {
+                    ((ServerLevel) level()).sendParticles(ParticleTypes.ELECTRIC_SPARK,
+                            e.getX(), e.getY(0.6), e.getZ(), 12, 0.2, 0.3, 0.2, 0.3);
+                }
             }
         }
     }
@@ -151,8 +196,13 @@ public class SlashWaveEntity extends Projectile {
             double x = getX() + side.x * f * 2.0 * sc + fwd.x * bulge;
             double y = getY() + 0.6 * sc + fwd.y * bulge;
             double z = getZ() + side.z * f * 2.0 * sc + fwd.z * bulge;
-            level().addParticle(PURPLE, x, y, z, 0, 0, 0);
-            if (random.nextInt(4) == 0) level().addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, 0, 0, 0);
+            if (isDark()) {
+                level().addParticle(i % 2 == 0 ? BLACK : CRIMSON, x, y, z, 0, 0, 0);
+                if (random.nextInt(4) == 0) level().addParticle(ParticleTypes.SOUL_FIRE_FLAME, x, y, z, 0, 0.01, 0);
+            } else {
+                level().addParticle(PURPLE, x, y, z, 0, 0, 0);
+                if (random.nextInt(4) == 0) level().addParticle(ParticleTypes.ELECTRIC_SPARK, x, y, z, 0, 0, 0);
+            }
         }
     }
 

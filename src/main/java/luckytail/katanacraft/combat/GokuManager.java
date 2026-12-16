@@ -170,6 +170,7 @@ public final class GokuManager {
 
         ItemStack st = p.getMainHandItem();
         KatanaSoul.setStars(st, KatanaSoul.stars(st) - KatanaTechnique.GOKUJIRAISOU.starCost);
+        luckytail.katanacraft.enchant.KatanaEnchants.refundStars(p, st, KatanaTechnique.GOKUJIRAISOU.starCost);
         CombatState s = CombatManager.get(p);
         s.ultGauge = 0F;
         s.dirty = true;

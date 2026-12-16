@@ -39,8 +39,12 @@ public final class JorogumoClient {
         final int[][] edges;
         final int[] nodePortal;
         final float[] blown;
+        /** 本家: 糸が切れた時刻（-1 = 残っている） */
+        final float[] cut;
         final long start;
         long end = Long.MAX_VALUE;
+        /** 冥糸・絡新婦（本家）: 黒い魂の糸で描く */
+        final boolean meishi;
         /** 発動した位置と向き（カメラ・演出の基準） */
         Vec3 center;
         float yaw;
@@ -48,9 +52,12 @@ public final class JorogumoClient {
             nodes = p.nodes;
             portals = p.portals;
             edges = p.edges;
+            meishi = p.meishi;
             start = now;
             blown = new float[nodes.length];
             java.util.Arrays.fill(blown, -1F);
+            cut = new float[edges.length];
+            java.util.Arrays.fill(cut, -1F);
             nodePortal = new int[nodes.length];
             for (int i = 0; i < nodes.length; i++) {
                 int best = 0;
@@ -93,6 +100,10 @@ public final class JorogumoClient {
                 Web w = WEBS.get(p.casterId);
                 if (w != null && p.index >= 0 && p.index < w.blown.length) w.blown[p.index] = now;
             }
+            case S2CJorogumoPacket.CUT -> {
+                Web w = WEBS.get(p.casterId);
+                if (w != null && p.index >= 0 && p.index < w.cut.length) w.cut[p.index] = now;
+            }
             case S2CJorogumoPacket.END -> {
                 Web w = WEBS.get(p.casterId);
                 if (w != null && w.end == Long.MAX_VALUE) w.end = now;
@@ -116,6 +127,12 @@ public final class JorogumoClient {
     // ------------------------------------------------------------------ 描画
 
     private static final float FADE = 10F;
+    /** 魔法陣の輪の分割数（多いほど重い） */
+    private static final int RING_N = 20;
+    /** 遠い魔法陣を簡略にして描く */
+    private static boolean farLod;
+    @javax.annotation.Nullable
+    private static net.minecraft.client.renderer.culling.Frustum frustum;
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
@@ -129,6 +146,7 @@ public final class JorogumoClient {
         PoseStack ps = event.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         WEBS.values().removeIf(w -> now - w.end > FADE + 12);
+        frustum = event.getFrustum();
 
         // 門の暗い穴（加算では暗くできないので、ふつうの半透明で先に描く）
         VertexConsumer dark = buf.getBuffer(RenderType.debugQuads());
@@ -144,8 +162,20 @@ public final class JorogumoClient {
         }
         buf.endBatch(RenderType.debugQuads());
 
-        VertexConsumer vc = buf.getBuffer(RenderType.lightning());
+        drawWebs(ps, buf.getBuffer(RenderType.lightning()), cam, now, false);
+        buf.endBatch(RenderType.lightning());
+        // 本家（冥糸）: 黒い糸は加算では描けないので、ふつうの半透明で色を黒紫に置きかえて描く
+        boolean anyDark = false;
+        for (Web w : WEBS.values()) anyDark |= w.meishi;
+        if (anyDark) {
+            drawWebs(ps, new DarkTint(buf.getBuffer(luckytail.katanacraft.client.ult.FxTypes.DARK)), cam, now, true);
+            buf.endBatch(luckytail.katanacraft.client.ult.FxTypes.DARK);
+        }
+    }
+
+    private static void drawWebs(PoseStack ps, VertexConsumer vc, Vec3 cam, float now, boolean meishiPass) {
         for (Web w : WEBS.values()) {
+            if (w.meishi != meishiPass) continue;
             float t = now - w.start;
             float fade = fade(w, now);
             boolean armed = t >= JorogumoManager.ARM;
@@ -156,7 +186,7 @@ public final class JorogumoClient {
                 gate(ps, vc, cam, w.portals[k], open, now, k, t - JorogumoManager.RAISE - k * 1.2F);
             }
             // 門どうしを結ぶ雷
-            if (w.portals.length > 1 && portalOpen(t, w.portals.length - 1) > 0.5F) {
+            if (!w.meishi && w.portals.length > 1 && portalOpen(t, w.portals.length - 1) > 0.5F) {
                 int k = (int) (now * 0.35F) % w.portals.length;
                 if (((int) (now * 0.7F)) % 4 != 0) {
                     Vec3 a0 = w.portals[k], a1 = w.portals[(k + 1) % w.portals.length];
@@ -176,12 +206,18 @@ public final class JorogumoClient {
             for (int e = 0; e < w.edges.length; e++) {
                 int ia = w.edges[e][0], ib = w.edges[e][1];
                 if (w.blown[ia] >= 0 || w.blown[ib] >= 0) continue;
+                float cutA = 1F;
+                if (w.cut[e] >= 0) {
+                    // 本家: 切れた糸は、ちぎれて消える
+                    cutA = 1F - (now - w.cut[e]) / 6F;
+                    if (cutA <= 0) continue;
+                }
                 float g = Mth.clamp((t - (JorogumoManager.ARM - 12) - e * 0.25F) / 5F, 0F, 1F);
                 if (g <= 0) continue;
                 Vec3 a = w.nodes[ia].add(0, 0.3, 0), b = w.nodes[ib].add(0, 0.3, 0);
-                web(ps, vc, cam, a, b, g, now, e, (armed ? 0.75F : 0.5F) * fade);
+                web(ps, vc, cam, a, b, g, now, e, (armed ? 0.75F : 0.5F) * fade * cutA);
                 // 紫電の雷が、ときどき糸を走る
-                if (g >= 1F && ((int) (now * 0.5F) + e * 5) % 11 == 0) {
+                if (!w.meishi && g >= 1F && ((int) (now * 0.5F) + e * 5) % 11 == 0) {
                     RaijuFx.glowBolt(ps.last(), vc, a.subtract(cam), b.subtract(cam), (long) (now * 0.5F) * 7L + e, 0.025F, 8, 0.18F, 0.55F * fade);
                 }
             }
@@ -189,16 +225,86 @@ public final class JorogumoClient {
             // 蜘蛛の魔法陣
             for (int i = 0; i < w.nodes.length; i++) {
                 float s = Mth.clamp((t - threadStart(i) - 4F) / 5F, 0F, 1F);
+                if (w.blown[i] >= 0 && w.meishi) {
+                    // 本家: 何度も触れられて消えた魔法陣は、ほどけて消える（爆ぜない）
+                    float u = now - w.blown[i];
+                    if (u < 8) spider(ps, vc, cam, w.nodes[i], 1.5F * (1F + u * 0.06F), now * 0.02F + i * 0.7F, (1F - u / 8F) * 0.8F * fade);
+                    continue;
+                }
                 if (w.blown[i] >= 0) {
                     renderBlast(ps, vc, cam, w.nodes[i], now - w.blown[i], i);
                     continue;
                 }
                 if (s <= 0) continue;
+                Vec3 nd = w.nodes[i];
+                if (frustum != null && !frustum.isVisible(new net.minecraft.world.phys.AABB(nd.x - 2.5, nd.y - 0.5, nd.z - 2.5, nd.x + 2.5, nd.y + 1.5, nd.z + 2.5))) continue;
+                farLod = nd.distanceToSqr(cam) > 26 * 26;
                 float pulse = armed ? 0.75F + 0.25F * Mth.sin(now * 0.25F + i) : 0.55F;
-                spider(ps, vc, cam, w.nodes[i], 1.5F * ease(s), now * 0.02F + i * 0.7F, pulse * fade * s);
+                spider(ps, vc, cam, nd, 1.5F * ease(s), now * 0.02F + i * 0.7F, pulse * fade * s);
+                farLod = false;
             }
         }
-        buf.endBatch(RenderType.lightning());
+    }
+
+    /** 光の色を、黒い魂の糸の色（明るいほど黒く、縁は暗い紫）に置きかえる */
+    private static final class DarkTint implements VertexConsumer {
+        private final VertexConsumer d;
+
+        DarkTint(VertexConsumer d) {
+            this.d = d;
+        }
+
+        @Override
+        public VertexConsumer vertex(double x, double y, double z) {
+            d.vertex(x, y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer color(int r, int g, int b, int a) {
+            float l = (r + g + b) / 765F;
+            d.color((int) (70 * (1 - l) + 8 * l), (int) (14 * (1 - l) + 2 * l), (int) (105 * (1 - l) + 14 * l), Math.min(255, (int) (a * 1.35F)));
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv(float u, float v) {
+            d.uv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer overlayCoords(int u, int v) {
+            d.overlayCoords(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer uv2(int u, int v) {
+            d.uv2(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer normal(float x, float y, float z) {
+            d.normal(x, y, z);
+            return this;
+        }
+
+        @Override
+        public void endVertex() {
+            d.endVertex();
+        }
+
+        @Override
+        public void defaultColor(int r, int g, int b, int a) {
+            d.defaultColor(r, g, b, a);
+        }
+
+        @Override
+        public void unsetDefaultColor() {
+            d.unsetDefaultColor();
+        }
     }
 
     private static float threadStart(int i) {
@@ -282,7 +388,7 @@ public final class JorogumoClient {
     /** 門から地面へ垂れる糸（少し揺れる） */
     private static void thread(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float f, float now, int seed, float w, float al) {
         Vec3 prev = a;
-        int n = 10;
+        int n = 6;
         for (int j = 1; j <= n; j++) {
             float u = j / (float) n * f;
             Vec3 q = a.add(b.subtract(a).scale(u));
@@ -297,7 +403,7 @@ public final class JorogumoClient {
     /** 地面すれすれに張られた巣の糸（わずかにたわむ）。途中に細かい横糸 */
     private static void web(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float g, float now, int seed, float al) {
         Vec3 prev = a;
-        int n = 8;
+        int n = 4;
         for (int j = 1; j <= n; j++) {
             float u = j / (float) n * g;
             Vec3 q = a.add(b.subtract(a).scale(u)).add(0, -0.12 * Mth.sin(u * Mth.PI), 0);
@@ -309,7 +415,7 @@ public final class JorogumoClient {
         if (g >= 1F) {
             float u = (now * 0.01F + seed * 0.37F) % 1F;
             Vec3 q = a.add(b.subtract(a).scale(u)).add(0, -0.12 * Mth.sin(u * Mth.PI), 0);
-            RaijuFx.orb(ps.last(), vc, q.subtract(cam), 0.08F, seed, al * 0.8F);
+            RaijuFx.spark(ps.last(), vc, q.subtract(cam), 0.08F, al * 0.8F);
         }
     }
 
@@ -340,10 +446,10 @@ public final class JorogumoClient {
         ps.pushPose();
         ps.mulPose(Axis.YP.rotation(rot));
         PoseStack.Pose pose = ps.last();
-        RaijuFx.ring(pose, vc, R, 0.07F, 0F, 0.75F, 0.25F, 1F, al * pulse);
-        RaijuFx.ring(pose, vc, R * 1.08F, 0.02F, 0F, 0.95F, 0.75F, 1F, al * 0.8F);
-        RaijuFx.ring(pose, vc, R * 0.8F, 0.03F, 0F, 0.95F, 0.6F, 1F, al * 0.85F);
-        int runes = 16;
+        RaijuFx.ring(pose, vc, R, 0.07F, 0F, 0.75F, 0.25F, 1F, al * pulse, RING_N);
+        RaijuFx.ring(pose, vc, R * 1.08F, 0.02F, 0F, 0.95F, 0.75F, 1F, al * 0.8F, RING_N);
+        RaijuFx.ring(pose, vc, R * 0.8F, 0.03F, 0F, 0.95F, 0.6F, 1F, al * 0.85F, RING_N);
+        int runes = farLod ? 0 : 16;
         for (int k = 0; k < runes; k++) {
             float a = (k + 0.5F) / runes * Mth.TWO_PI;
             float[][] gl = GLYPHS[(k * 7 + 3) % GLYPHS.length];
@@ -358,7 +464,7 @@ public final class JorogumoClient {
             line(pose, vc, Mth.cos(d) * R * 0.82F, Mth.sin(d) * R * 0.82F, Mth.cos(d) * R * 0.98F, Mth.sin(d) * R * 0.98F, 0.01F, 0.8F, 0.4F, 1F, al * 0.6F);
         }
         // 外へ伸びる8本の爪（脚の名残）
-        for (int k = 0; k < 8; k++) {
+        for (int k = 0; k < (farLod ? 0 : 8); k++) {
             float a = k / 8F * Mth.TWO_PI + Mth.PI / 8F;
             float r0 = R * 1.08F, r1 = R * 1.32F;
             float b = a + 0.12F;
@@ -384,7 +490,7 @@ public final class JorogumoClient {
         // 頂点の光
         for (int k = 0; k < 8; k++) {
             float tw = 0.5F + 0.5F * Mth.sin(now * 0.4F + k * 0.8F);
-            RaijuFx.orb(pose, vc, pts[k], 0.05F + 0.03F * tw, k, al * (0.5F + 0.5F * tw));
+            RaijuFx.spark(pose, vc, pts[k], 0.05F + 0.03F * tw, al * (0.5F + 0.5F * tw));
         }
         // 頂点どうしを紫電が走る
         int zap = (int) (now * 0.5F + rot * 10F) % 8;
@@ -397,11 +503,11 @@ public final class JorogumoClient {
         ps.pushPose();
         ps.mulPose(Axis.YP.rotation(rot * 2.4F));
         pose = ps.last();
-        RaijuFx.ring(pose, vc, R * 0.42F, 0.035F, 0F, 0.9F, 0.5F, 1F, al);
-        RaijuFx.ring(pose, vc, R * 0.34F, 0.012F, 0F, 1F, 0.85F, 1F, al * 0.7F);
+        RaijuFx.ring(pose, vc, R * 0.42F, 0.035F, 0F, 0.9F, 0.5F, 1F, al, RING_N);
+        RaijuFx.ring(pose, vc, R * 0.34F, 0.012F, 0F, 1F, 0.85F, 1F, al * 0.7F, RING_N);
         for (int k = 0; k < 6; k++) {
             float a = k / 6F * Mth.TWO_PI;
-            RaijuFx.orb(pose, vc, new Vec3(Mth.cos(a) * R * 0.42F, 0, Mth.sin(a) * R * 0.42F), 0.04F, 30 + k, al * 0.9F);
+            RaijuFx.spark(pose, vc, new Vec3(Mth.cos(a) * R * 0.42F, 0, Mth.sin(a) * R * 0.42F), 0.04F, al * 0.9F);
         }
         // 中心の紋: 菱形と、それを貫く十字
         float rd = R * 0.24F;
@@ -412,20 +518,21 @@ public final class JorogumoClient {
         line(pose, vc, 0, -rd * 1.3F, 0, rd * 1.3F, 0.012F, 0.9F, 0.5F, 1F, al * 0.8F);
         line(pose, vc, -rd * 1.1F, 0, rd * 1.1F, 0, 0.012F, 0.9F, 0.5F, 1F, al * 0.8F);
         ps.popPose();
-        RaijuFx.orb(ps.last(), vc, new Vec3(0, 0.05, 0), 0.12F * pulse, (long) rot, al * 0.8F);
+        RaijuFx.spark(ps.last(), vc, new Vec3(0, 0.05, 0), 0.12F * pulse, al * 0.8F);
         ps.popPose();
 
         // 浮いて回る小さな輪（少し傾く）
+        if (farLod) return;
         ps.pushPose();
         double bob = 0.45 + 0.08 * Mth.sin(now * 0.12F + rot * 5F);
         ps.translate(at.x - cam.x, at.y + bob * scale - cam.y, at.z - cam.z);
         ps.mulPose(Axis.YP.rotation(-rot * 3F));
         ps.mulPose(Axis.XP.rotation(0.25F));
         ps.scale(scale, 1F, scale);
-        RaijuFx.ring(ps.last(), vc, R * 0.55F, 0.015F, 0F, 0.95F, 0.7F, 1F, al * 0.6F);
+        RaijuFx.ring(ps.last(), vc, R * 0.55F, 0.015F, 0F, 0.95F, 0.7F, 1F, al * 0.6F, RING_N);
         for (int k = 0; k < 3; k++) {
             float a = now * 0.08F + k / 3F * Mth.TWO_PI;
-            RaijuFx.orb(ps.last(), vc, new Vec3(Mth.cos(a) * R * 0.55F, 0, Mth.sin(a) * R * 0.55F), 0.035F, 50 + k, al * 0.8F);
+            RaijuFx.spark(ps.last(), vc, new Vec3(Mth.cos(a) * R * 0.55F, 0, Mth.sin(a) * R * 0.55F), 0.035F, al * 0.8F);
         }
         ps.popPose();
     }

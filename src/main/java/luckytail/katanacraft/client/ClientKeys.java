@@ -22,4 +22,12 @@ public final class ClientKeys {
             InputConstants.Type.KEYSYM,
             GLFW.GLFW_KEY_R,
             CATEGORY);
+
+    /** 技の円を出すキー（コンフィグの techniqueSelect = RADIAL の時に使う）。押している間だけ円が出る */
+    public static final KeyMapping TECH_WHEEL = new KeyMapping(
+            "key.katanacraft.technique_wheel",
+            KeyConflictContext.IN_GAME,
+            InputConstants.Type.KEYSYM,
+            GLFW.GLFW_KEY_V,
+            CATEGORY);
 }

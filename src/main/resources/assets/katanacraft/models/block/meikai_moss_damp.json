@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/carpet",
+  "textures": {
+    "wool": "katanacraft:block/meikai_moss_damp"
+  }
+}

@@ -128,6 +128,19 @@ public class ModItems {
     public static final RegistryObject<Item> STINGRAY_SPAWN_EGG = ITEMS.register("stingray_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.STINGRAY, 0x7A6852, 0xE8E2D6, new Item.Properties()));
 
+    public static final RegistryObject<Item> ARACHNE_SPAWN_EGG = ITEMS.register("arachne_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.ARACHNE, 0x1E1228, 0x9B5CE0, new Item.Properties()));
+
+    /** 鍵縄（冥蜘蛛の糸の縄と鉄の鉤）。湖へ向かうフレースヴェルグに掛けて、運んでもらう */
+    public static final RegistryObject<Item> KAGINAWA = ITEMS.register("kaginawa",
+            () -> new luckytail.katanacraft.item.KaginawaItem(new Item.Properties().durability(48)));
+
+    public static final RegistryObject<Item> HYDRA_SPAWN_EGG = ITEMS.register("hydra_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.HYDRA, 0x1C2B5E, 0xB46EFF, new Item.Properties()));
+
+    public static final RegistryObject<Item> HRAESVELGR_SPAWN_EGG = ITEMS.register("hraesvelgr_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.HRAESVELGR, 0x3B2F25, 0xC8A050, new Item.Properties()));
+
     public static final RegistryObject<Item> RAIJU_SPAWN_EGG = ITEMS.register("raiju_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.RAIJU, 0x24143A, 0xB070FF, new Item.Properties()));
 

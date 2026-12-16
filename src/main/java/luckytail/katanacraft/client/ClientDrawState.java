@@ -61,6 +61,8 @@ public final class ClientDrawState {
     private static final class Entry {
         long from;
         long until;
+        /** この間だけ鞘に収めている（抜刀中に始めた技で、いったん納刀してから抜き直す） */
+        long gapFrom, gapUntil;
     }
 
     private static final Map<Integer, Entry> ENTRIES = new HashMap<>();
@@ -82,7 +84,19 @@ public final class ClientDrawState {
         long t = now();
         switch (action) {
             // 最後に納刀まで含むモーション: アニメーションで刀身が鞘に収まる tick で腰に戻る
-            case FLURRY, DASH_STORM, ART ->
+            case ART -> {
+                Entry e = ENTRIES.get(player.getId());
+                int pre = player.getMainHandItem().getItem() instanceof KatanaItem k ? k.getArtPreSheatheTick() : -1;
+                if (pre >= 0 && e != null && e.until > t && e.from <= t) {
+                    // 抜いている: pre tick で鞘に収め、抜刀の tick で抜き直す
+                    e.gapFrom = t + pre;
+                    e.gapUntil = t + drawDelay(player, action);
+                    e.until = t + sheatheTick(player, action);
+                } else {
+                    draw(player, drawDelay(player, action), t + sheatheTick(player, action), false);
+                }
+            }
+            case FLURRY, DASH_STORM ->
                     draw(player, drawDelay(player, action), t + sheatheTick(player, action), false);
             // 抜いたまま終わるモーション: サーバーの納刀通知 (SHEATHE) で鞘に戻る
             case LIGHT_1, LIGHT_2, LIGHT_3, HEAVY ->
@@ -124,6 +138,7 @@ public final class ClientDrawState {
             ENTRIES.remove(entity.getId());
             return false;
         }
+        if (t >= e.gapFrom && t < e.gapUntil) return false;
         return e.from <= t;
     }
 

@@ -97,6 +97,7 @@ public final class RaikyoManager {
         if (!canStart(p)) return;
         ItemStack st = p.getMainHandItem();
         KatanaSoul.setStars(st, KatanaSoul.stars(st) - KatanaTechnique.RAIKYO.starCost);
+        luckytail.katanacraft.enchant.KatanaEnchants.refundStars(p, st, KatanaTechnique.RAIKYO.starCost);
         CombatState s = CombatManager.get(p);
         s.ultGauge = 0F;
         s.dirty = true;

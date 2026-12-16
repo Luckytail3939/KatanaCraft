@@ -67,4 +67,106 @@ public class ModEntities {
                     .updateInterval(2)
                     .fireImmune()
                     .build("raiju_armor_piece"));
+
+    /** 黄泉の子蜘蛛（冥糸・黄泉蜘蛛で呼ぶ霊） */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.spirit.SpiritSpiderling>> SPIRIT_SPIDERLING = ENTITIES.register("spirit_spiderling",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.spirit.SpiritSpiderling>of(luckytail.katanacraft.entity.spirit.SpiritSpiderling::new, MobCategory.MISC)
+                    .sized(0.6F, 0.35F)
+                    .clientTrackingRange(8)
+                    .fireImmune()
+                    .build("spirit_spiderling"));
+
+    /** 子蜘蛛の糸 */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.spirit.SpiritWebShot>> SPIRIT_WEB = ENTITIES.register("spirit_web",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.spirit.SpiritWebShot>of(luckytail.katanacraft.entity.spirit.SpiritWebShot::new, MobCategory.MISC)
+                    .sized(0.25F, 0.25F)
+                    .clientTrackingRange(8)
+                    .updateInterval(2)
+                    .build("spirit_web"));
+
+    /** アラクネ（冥界の門の門番） */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.arachne.ArachneEntity>> ARACHNE = ENTITIES.register("arachne",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.arachne.ArachneEntity>of(luckytail.katanacraft.entity.arachne.ArachneEntity::new, MobCategory.MONSTER)
+                    .sized(2.6F, 3.4F)
+                    .fireImmune()
+                    .clientTrackingRange(12)
+                    .updateInterval(1)
+                    .build("arachne"));
+
+    /** アラクネの糸 */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.arachne.ArachneStrand>> ARACHNE_STRAND = ENTITIES.register("arachne_strand",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.arachne.ArachneStrand>of(luckytail.katanacraft.entity.arachne.ArachneStrand::new, MobCategory.MISC)
+                    .sized(0.2F, 0.2F)
+                    .clientTrackingRange(10)
+                    .updateInterval(40)
+                    .noSummon()
+                    .build("arachne_strand"));
+
+    /** アラクネの毒液 */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.arachne.ArachneVenom>> ARACHNE_VENOM = ENTITIES.register("arachne_venom",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.arachne.ArachneVenom>of(luckytail.katanacraft.entity.arachne.ArachneVenom::new, MobCategory.MISC)
+                    .sized(0.4F, 0.4F)
+                    .clientTrackingRange(8)
+                    .updateInterval(2)
+                    .build("arachne_venom"));
+    /** フレースヴェルグ（冥界第一層の大穴の巣穴に棲む、屍を喰らう巨鳥。翼を広げると6ブロックほど） */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hraesvelgr.HraesvelgrEntity>> HRAESVELGR = ENTITIES.register("hraesvelgr",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hraesvelgr.HraesvelgrEntity>of(luckytail.katanacraft.entity.hraesvelgr.HraesvelgrEntity::new, MobCategory.MONSTER)
+                    .sized(2.6F, 2.4F)
+                    .clientTrackingRange(12)
+                    .updateInterval(1)
+                    .build("hraesvelgr"));
+
+    /** 投げた鍵縄の鉤 */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hraesvelgr.KaginawaHook>> KAGINAWA_HOOK = ENTITIES.register("kaginawa_hook",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hraesvelgr.KaginawaHook>of(luckytail.katanacraft.entity.hraesvelgr.KaginawaHook::new, MobCategory.MISC)
+                    .sized(0.4F, 0.4F)
+                    .clientTrackingRange(8)
+                    .updateInterval(1)
+                    .build("kaginawa_hook"));
+
+    /** ヒュドラ（冥界第一層の湖の門番） */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hydra.HydraEntity>> HYDRA = ENTITIES.register("hydra",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hydra.HydraEntity>of(luckytail.katanacraft.entity.hydra.HydraEntity::new, MobCategory.MONSTER)
+                    .sized(10.5F, 5.0F)
+                    .clientTrackingRange(16)
+                    .updateInterval(1)
+                    .fireImmune()
+                    .build("hydra"));
+
+    /** ヒュドラが吐く毒の塊 */
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hydra.HydraVenomBall>> HYDRA_VENOM = ENTITIES.register("hydra_venom",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hydra.HydraVenomBall>of(luckytail.katanacraft.entity.hydra.HydraVenomBall::new, MobCategory.MISC)
+                    .sized(0.9F, 0.9F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .build("hydra_venom"));
+
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hydra.HydraGeyser>> HYDRA_GEYSER = ENTITIES.register("hydra_geyser",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hydra.HydraGeyser>of(luckytail.katanacraft.entity.hydra.HydraGeyser::new, MobCategory.MISC)
+                    .sized(4.5F, 2.4F)
+                    .clientTrackingRange(10)
+                    .updateInterval(10)
+                    .build("hydra_geyser"));
+
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hydra.HydraWave>> HYDRA_WAVE = ENTITIES.register("hydra_wave",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hydra.HydraWave>of(luckytail.katanacraft.entity.hydra.HydraWave::new, MobCategory.MISC)
+                    .sized(4.0F, 7.0F)
+                    .clientTrackingRange(12)
+                    .updateInterval(2)
+                    .build("hydra_wave"));
+
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hydra.HydraTornado>> HYDRA_TORNADO = ENTITIES.register("hydra_tornado",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hydra.HydraTornado>of(luckytail.katanacraft.entity.hydra.HydraTornado::new, MobCategory.MISC)
+                    .sized(3.0F, 8.0F)
+                    .clientTrackingRange(12)
+                    .updateInterval(2)
+                    .build("hydra_tornado"));
+
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.hydra.HydraMortar>> HYDRA_MORTAR = ENTITIES.register("hydra_mortar",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.hydra.HydraMortar>of(luckytail.katanacraft.entity.hydra.HydraMortar::new, MobCategory.MISC)
+                    .sized(0.8F, 0.8F)
+                    .clientTrackingRange(10)
+                    .updateInterval(1)
+                    .build("hydra_mortar"));
 }

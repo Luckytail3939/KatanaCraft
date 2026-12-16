@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:block/cube_all",
+  "textures": {
+    "all": "katanacraft:block/eroded_bedrock"
+  }
+}

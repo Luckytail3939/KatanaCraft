@@ -20,4 +20,10 @@ public final class ModParticles {
     public static final RegistryObject<ParticleType<FxParticleOptions>> MIST = PARTICLES.register("mist", FxParticleOptions::newType);
     /** 黒い煤・焦げた煙 */
     public static final RegistryObject<ParticleType<FxParticleOptions>> ASH = PARTICLES.register("ash", FxParticleOptions::newType);
+    /** 冥界の大穴の縁: 滝のしぶきが霧になって漂う（淡い・大きい） */
+    public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> FALLS_MIST = PARTICLES.register("falls_mist",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
+    /** ヒュドラの首の切り口から噴き出す、毒の血のしずく（飛ぶ勢いを保って、落ちる） */
+    public static final RegistryObject<net.minecraft.core.particles.SimpleParticleType> VENOM_DROP = PARTICLES.register("venom_drop",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
 }

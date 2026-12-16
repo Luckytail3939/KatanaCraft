@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/meishi_silk",
+  "display": {
+    "icon": {
+      "item": "katanacraft:meishi_tamahagane"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.meishi_tamahagane.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.meishi_tamahagane.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "has_meishi_tamahagane": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:meishi_tamahagane"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_meishi_tamahagane"
+    ]
+  ]
+}

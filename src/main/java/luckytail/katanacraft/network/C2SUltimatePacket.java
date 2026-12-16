@@ -64,6 +64,23 @@ public class C2SUltimatePacket {
         }
         if (sp.hasEffect(luckytail.katanacraft.registry.ModEffects.DIVINITY.get())) return;
         if (!t.isUltimate() || !KatanaSoul.isActive(st, t)) return;
+        // 奥義のクールタイム
+        long cd = luckytail.katanacraft.combat.OugiCooldown.remaining(sp, t);
+        if (cd > 0) {
+            sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.katanacraft.ougi_cooldown",
+                    net.minecraft.network.chat.Component.translatable("technique.katanacraft." + t.id),
+                    luckytail.katanacraft.combat.OugiCooldown.format(cd)), true);
+            return;
+        }
+        int starsBefore = KatanaSoul.stars(st);
+        dispatch(sp, t);
+        // 放てた（星が減った・奥義が始まった）なら、クールタイムを始める
+        if (t.isOugi() && (KatanaSoul.stars(sp.getMainHandItem()) < starsBefore || UltimateManager.isCasting(sp))) {
+            luckytail.katanacraft.combat.OugiCooldown.start(sp, t);
+        }
+    }
+
+    private void dispatch(ServerPlayer sp, KatanaTechnique t) {
         if (t == KatanaTechnique.TOKITACHI) UltimateManager.tryStart(sp, targetId);
         else if (t == KatanaTechnique.JINRAI) JinraiManager.tryStart(sp);
         else if (t == KatanaTechnique.CHIKURAI) luckytail.katanacraft.combat.ChikuraiManager.tryStart(sp);
@@ -71,5 +88,10 @@ public class C2SUltimatePacket {
         else if (t == KatanaTechnique.GOKUJIRAISOU) luckytail.katanacraft.combat.GokuManager.tryStart(sp, locks);
         else if (t == KatanaTechnique.RAIEI) luckytail.katanacraft.combat.RaieiManager.tryStart(sp, locks);
         else if (t == KatanaTechnique.JOROGUMO) luckytail.katanacraft.combat.JorogumoManager.tryStart(sp);
+        else if (t == KatanaTechnique.JOROGUMO_MEISHI) luckytail.katanacraft.combat.JorogumoManager.tryStartMeishi(sp);
+        else if (t == KatanaTechnique.KUMOJIN) luckytail.katanacraft.combat.MeishiTechs.tryKumojin(sp);
+        else if (t == KatanaTechnique.YOMIYAIBA) luckytail.katanacraft.combat.MeishiTechs.tryYomiyaiba(sp);
+        else if (t == KatanaTechnique.YOMIGUMO) luckytail.katanacraft.combat.MeishiTechs.tryYomigumo(sp);
+        else if (t == KatanaTechnique.GETSURIN) luckytail.katanacraft.combat.MeishiTechs.tryGetsurin(sp);
     }
 }

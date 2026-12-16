@@ -1,0 +1,6 @@
+{
+  "type": "forge:add_features",
+  "biomes": "minecraft:deep_dark",
+  "features": "katanacraft:eroded_bedrock",
+  "step": "underground_decoration"
+}

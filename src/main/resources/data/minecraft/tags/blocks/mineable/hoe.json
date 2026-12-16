@@ -1,6 +1,8 @@
 {
   "replace": false,
   "values": [
-    "katanacraft:urushi_leaves"
+    "katanacraft:urushi_leaves",
+    "katanacraft:meikai_moss",
+    "katanacraft:tsukimi_leaves"
   ]
 }

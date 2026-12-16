@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/root",
+  "display": {
+    "icon": {
+      "item": "katanacraft:urushi_bucket"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.urushi.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.urushi.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_urushi_bucket": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:urushi_bucket"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_urushi_bucket"
+    ]
+  ]
+}

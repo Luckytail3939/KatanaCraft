@@ -133,5 +133,158 @@
         "stream": false
       }
     ]
+  },
+  "hydra.head_fall": {
+    "subtitle": "subtitles.katanacraft.hydra.head_fall",
+    "sounds": [
+      {
+        "name": "katanacraft:hydra/head_fall",
+        "stream": false
+      }
+    ]
+  },
+  "hydra.roar": {
+    "subtitle": "subtitles.katanacraft.hydra.roar",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ender_dragon.growl",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.growl": {
+    "subtitle": "subtitles.katanacraft.hydra.growl",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ravager.roar",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.leap": {
+    "subtitle": "subtitles.katanacraft.hydra.leap",
+    "sounds": [
+      {
+        "name": "minecraft:entity.dolphin.jump",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.beam_charge": {
+    "subtitle": "subtitles.katanacraft.hydra.beam_charge",
+    "sounds": [
+      {
+        "name": "minecraft:entity.elder_guardian.curse",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.beam_fire": {
+    "subtitle": "subtitles.katanacraft.hydra.beam_fire",
+    "sounds": [
+      {
+        "name": "minecraft:entity.elder_guardian.hurt",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.orb_charge": {
+    "subtitle": "subtitles.katanacraft.hydra.orb_charge",
+    "sounds": [
+      {
+        "name": "minecraft:entity.elder_guardian.curse",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.orb_fire": {
+    "subtitle": "subtitles.katanacraft.hydra.orb_fire",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.tail_charge": {
+    "subtitle": "subtitles.katanacraft.hydra.tail_charge",
+    "sounds": [
+      {
+        "name": "minecraft:entity.elder_guardian.curse",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.wave": {
+    "subtitle": "subtitles.katanacraft.hydra.wave",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.slam_lock": {
+    "subtitle": "subtitles.katanacraft.hydra.slam_lock",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ender_dragon.growl",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.slam_impact": {
+    "subtitle": "subtitles.katanacraft.hydra.slam_impact",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.tornado": {
+    "subtitle": "subtitles.katanacraft.hydra.tornado",
+    "sounds": [
+      {
+        "name": "minecraft:entity.elder_guardian.curse",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.mortar": {
+    "subtitle": "subtitles.katanacraft.hydra.mortar",
+    "sounds": [
+      {
+        "name": "minecraft:item.firecharge.use",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.geyser": {
+    "subtitle": "subtitles.katanacraft.hydra.geyser",
+    "sounds": [
+      {
+        "name": "minecraft:entity.generic.explode",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.head_cut": {
+    "subtitle": "subtitles.katanacraft.hydra.head_cut",
+    "sounds": [
+      {
+        "name": "minecraft:entity.player.attack.crit",
+        "type": "event"
+      }
+    ]
+  },
+  "hydra.death": {
+    "subtitle": "subtitles.katanacraft.hydra.death",
+    "sounds": [
+      {
+        "name": "minecraft:entity.ender_dragon.death",
+        "type": "event"
+      }
+    ]
   }
 }

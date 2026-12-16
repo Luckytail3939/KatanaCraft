@@ -94,6 +94,43 @@ public class ModBlocks {
                             .lightLevel(s -> 11).requiresCorrectToolForDrops()
                             .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
 
+    // ---- 冥界 ----
+    /** 冥界の門（くぐると冥界へ・冥界からは来た所へ） */
+    public static final RegistryObject<Block> MEIKAI_PORTAL = BLOCKS.register("meikai_portal",
+            () -> new luckytail.katanacraft.meikai.MeikaiPortalBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_PURPLE)
+                    .noCollission().strength(-1.0F, 3600000.0F).noLootTable().sound(SoundType.GLASS).lightLevel(s -> 10)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    /** 門の封印（黒い蜘蛛の糸）。門番を倒すと開く */
+    public static final RegistryObject<Block> GATE_SEAL = BLOCKS.register("gate_seal",
+            () -> new luckytail.katanacraft.meikai.GateSealBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
+                    .strength(-1.0F, 3600000.0F).noLootTable().noOcclusion().sound(SoundType.WOOL).lightLevel(s -> 2)));
+    /** 侵食された岩盤（古代都市の下）。掘り抜くと冥界へ落ちる */
+    public static final RegistryObject<Block> ERODED_BEDROCK = register("eroded_bedrock",
+            () -> new luckytail.katanacraft.meikai.ErodedBedrockBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
+                    .strength(50.0F, 1200.0F).requiresCorrectToolForDrops().noLootTable().sound(SoundType.DEEPSLATE).lightLevel(s -> 3)));
+
+    // ---- 冥界第一層 ----
+    /** 冥苔: 第一層の地面を覆う、青みがかった苔 */
+    public static final RegistryObject<Block> MEIKAI_MOSS = register("meikai_moss",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).strength(0.6F).sound(SoundType.MOSS)));
+    /** 冥府土: 冥苔の下の、紫がかった暗い土 */
+    public static final RegistryObject<Block> MEIFU_SOIL = register("meifu_soil",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.TERRACOTTA_PURPLE).strength(0.5F).sound(SoundType.ROOTED_DIRT)));
+    /** 冥苔の湿り: 冥苔が水を吸った跡（水はここより先へ流れない）。乾くと消える */
+    public static final RegistryObject<Block> MEIKAI_MOSS_DAMP = BLOCKS.register("meikai_moss_damp",
+            () -> new luckytail.katanacraft.meikai.MeikaiMossDampBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN)
+                    .strength(0.1F).sound(SoundType.MOSS_CARPET).randomTicks().noLootTable()
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    /** 月光草: ほのかに光る草 */
+    public static final RegistryObject<Block> MOONLIGHT_GRASS = register("moonlight_grass",
+            () -> new luckytail.katanacraft.meikai.MoonlightGrassBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_LIGHT_BLUE)
+                    .noCollission().instabreak().sound(SoundType.GRASS).lightLevel(s -> 7).offsetType(BlockBehaviour.OffsetType.XZ)
+                    .replaceable().pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    /** 月見木の葉: 月の光を宿して、淡く光る葉 */
+    public static final RegistryObject<Block> TSUKIMI_LEAVES = register("tsukimi_leaves",
+            () -> new net.minecraft.world.level.block.LeavesBlock(BlockBehaviour.Properties.copy(net.minecraft.world.level.block.Blocks.CHERRY_LEAVES)
+                    .mapColor(MapColor.COLOR_LIGHT_BLUE).lightLevel(s -> 6)));
+
     private static <T extends Block> RegistryObject<T> register(String name, Supplier<T> block) {
         RegistryObject<T> obj = BLOCKS.register(name, block);
         ModItems.ITEMS.register(name, () -> new BlockItem(obj.get(), new Item.Properties()));

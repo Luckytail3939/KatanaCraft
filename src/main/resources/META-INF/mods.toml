@@ -25,7 +25,7 @@ displayName = "${mod_name}" #mandatory
 # A URL for the "homepage" for this mod, displayed in the mod UI
 #displayURL="https://change.me.to.your.mods.homepage.example.invalid/" #optional
 # A file name (in the root of the mod JAR) containing a logo for display
-#logoFile="katanacraft.png" #optional
+logoFile="katanacraft_logo.png" # Mod 一覧に出す絵（src/main/resources 直下）
 # A text field displayed in the mod UI
 #credits="Thanks for this example mod goes to Java" #optional
 # A text field displayed in the mod UI
@@ -73,5 +73,12 @@ side = "BOTH"
 modId = "terrablender"
 mandatory = true
 versionRange = "[3.0.1,)"
+ordering = "AFTER"
+side = "BOTH"
+# GeckoLib（雷獣のモデルとアニメーション。遊ぶ人も入れる必要がある）
+[[dependencies."${mod_id}"]]
+modId = "geckolib"
+mandatory = true
+versionRange = "[4.4,)"
 ordering = "AFTER"
 side = "BOTH"

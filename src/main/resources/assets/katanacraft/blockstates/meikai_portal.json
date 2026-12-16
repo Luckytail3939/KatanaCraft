@@ -1,0 +1,11 @@
+{
+  "variants": {
+    "axis=x": {
+      "model": "katanacraft:block/meikai_portal"
+    },
+    "axis=z": {
+      "model": "katanacraft:block/meikai_portal",
+      "y": 90
+    }
+  }
+}

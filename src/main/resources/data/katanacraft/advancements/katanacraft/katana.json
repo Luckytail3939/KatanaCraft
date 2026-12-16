@@ -1,0 +1,63 @@
+{
+  "parent": "katanacraft:katanacraft/togi",
+  "display": {
+    "icon": {
+      "item": "katanacraft:uchigatana"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.katana.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.katana.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_uchigatana": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:uchigatana"
+            ]
+          }
+        ]
+      }
+    },
+    "has_shiden": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:shiden"
+            ]
+          }
+        ]
+      }
+    },
+    "has_meishi": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:meishi"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_uchigatana",
+      "has_shiden",
+      "has_meishi"
+    ]
+  ]
+}

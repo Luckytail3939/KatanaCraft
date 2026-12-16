@@ -44,6 +44,26 @@ public final class ModSounds {
     /** 紫電・迅雷降臨の終わり（スローモーション終了） */
     public static final RegistryObject<SoundEvent> JINRAI_END = register("jinrai.end");
 
+    /** ヒュドラのダウン: 首が地面に落ちる重い音 */
+    public static final RegistryObject<SoundEvent> HYDRA_HEAD_FALL = register("hydra.head_fall");
+    /** ヒュドラの専用音（今はマイクラの音を仮に鳴らす。sounds.json で差し替える） */
+    public static final RegistryObject<SoundEvent> HYDRA_ROAR = register("hydra.roar");
+    public static final RegistryObject<SoundEvent> HYDRA_GROWL = register("hydra.growl");
+    public static final RegistryObject<SoundEvent> HYDRA_LEAP = register("hydra.leap");
+    public static final RegistryObject<SoundEvent> HYDRA_BEAM_CHARGE = register("hydra.beam_charge");
+    public static final RegistryObject<SoundEvent> HYDRA_BEAM_FIRE = register("hydra.beam_fire");
+    public static final RegistryObject<SoundEvent> HYDRA_ORB_CHARGE = register("hydra.orb_charge");
+    public static final RegistryObject<SoundEvent> HYDRA_ORB_FIRE = register("hydra.orb_fire");
+    public static final RegistryObject<SoundEvent> HYDRA_TAIL_CHARGE = register("hydra.tail_charge");
+    public static final RegistryObject<SoundEvent> HYDRA_WAVE = register("hydra.wave");
+    public static final RegistryObject<SoundEvent> HYDRA_SLAM_LOCK = register("hydra.slam_lock");
+    public static final RegistryObject<SoundEvent> HYDRA_SLAM_IMPACT = register("hydra.slam_impact");
+    public static final RegistryObject<SoundEvent> HYDRA_TORNADO = register("hydra.tornado");
+    public static final RegistryObject<SoundEvent> HYDRA_MORTAR = register("hydra.mortar");
+    public static final RegistryObject<SoundEvent> HYDRA_GEYSER = register("hydra.geyser");
+    public static final RegistryObject<SoundEvent> HYDRA_HEAD_CUT = register("hydra.head_cut");
+    public static final RegistryObject<SoundEvent> HYDRA_DEATH = register("hydra.death");
+
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, name)));
     }

@@ -45,15 +45,22 @@ public class Katanacraft {
         ModMenus.MENUS.register(modEventBus);
         ModRecipes.SERIALIZERS.register(modEventBus);
         ModEffects.EFFECTS.register(modEventBus);
+        luckytail.katanacraft.enchant.KatanaEnchants.ENCHANTMENTS.register(modEventBus);
         ModEntities.ENTITIES.register(modEventBus);
         ModCreativeTabs.TABS.register(modEventBus);
         luckytail.katanacraft.registry.ModParticles.PARTICLES.register(modEventBus);
         luckytail.katanacraft.registry.ModSounds.SOUNDS.register(modEventBus);
         luckytail.katanacraft.worldgen.ModStructures.register(modEventBus);
+        luckytail.katanacraft.meikai.ModFeatures.FEATURES.register(modEventBus);
+        luckytail.katanacraft.meikai.MeikaiShape.TYPES.register(modEventBus);
 
         modEventBus.addListener(this::commonSetup);
 
         context.registerConfig(ModConfig.Type.COMMON, Config.SPEC);
+        context.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
+        if (net.minecraftforge.fml.loading.FMLEnvironment.dist == net.minecraftforge.api.distmarker.Dist.CLIENT) {
+            luckytail.katanacraft.client.ClientModEvents.registerConfigScreen(context);
+        }
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {

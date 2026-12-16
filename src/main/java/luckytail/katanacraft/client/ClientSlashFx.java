@@ -59,7 +59,7 @@ public final class ClientSlashFx {
     private record Slash(int ownerId, long startTick, float delay,
                          Vec3 forward, Vec3 right, Vec3 up,
                          float angle, float radius, float width, float spanDeg, float tiltDeg,
-                         float sweepTicks, float fadeTicks, float height, float forwardOffset) {
+                         float sweepTicks, float fadeTicks, float height, float forwardOffset, TrailStyle style) {
     }
 
     private static final List<Slash> SLASHES = new ArrayList<>();
@@ -87,7 +87,15 @@ public final class ClientSlashFx {
                 add(player, 18.8F, 180, 2.0F, 0.42F, 140, TILT, 2.5F);
             }
             // 紫電一閃: 大きな横一閃
-            case ART -> add(player, 5.6F, 0, 2.4F, 0.5F, 150, TILT, 2.5F);
+            case ART -> {
+                if (player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.UchigatanaItem) {
+                    // 打刀・一閃: 駆け抜けながらの抜き打ち（横一文字）
+                    add(player, luckytail.katanacraft.item.UchigatanaItem.KICK + 0.6F, 0, 2.3F, 0.42F, 150, TILT, 2.0F);
+                } else if (!(player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.MeishiItem)) {
+                    // （冥糸の魂縫いは突きなので、弧は出さない）
+                    add(player, 5.6F, 0, 2.4F, 0.5F, 150, TILT, 2.5F);
+                }
+            }
             // 弾き: 小さく鋭い火花の弧
             case PARRY -> add(player, 0F, 30, 1.0F, 0.15F, 80, TILT, 1.5F);
             default -> {
@@ -119,7 +127,7 @@ public final class ClientSlashFx {
         r = r.normalize();          // 画面右
         Vec3 u = r.cross(f).normalize(); // 画面上
         SLASHES.add(new Slash(player.getId(), ClientKatanaState.clientTicks, delay, f, r, u,
-                angle, radius, width, span, tilt, sweep, 5F, CENTER_HEIGHT, CENTER_FORWARD));
+                angle, radius, width, span, tilt, sweep, 5F, CENTER_HEIGHT, CENTER_FORWARD, TrailStyle.of(player.getMainHandItem())));
     }
 
     // ------------------------------------------------------------------
@@ -139,9 +147,6 @@ public final class ClientSlashFx {
         Vec3 camPos = cam.getPosition();
         PoseStack pose = event.getPoseStack();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        // 奥行きを書かない加算の光（影 MOD で、通った所の影が消えたり水が透けたりしないように）
-        VertexConsumer vc = buffers.getBuffer(luckytail.katanacraft.client.ult.FxTypes.GLOW);
-
         pose.pushPose();
         pose.translate(-camPos.x, -camPos.y, -camPos.z);
         Matrix4f m = pose.last().pose();
@@ -150,22 +155,27 @@ public final class ClientSlashFx {
         while (it.hasNext()) {
             Slash s = it.next();
             float age = now - (s.startTick + s.delay);
-            if (age > s.sweepTicks + s.fadeTicks) {
-                it.remove();
-                continue;
+            if (age > s.sweepTicks + s.fadeTicks || mc.level.getEntity(s.ownerId) == null) it.remove();
+        }
+        // 光の軌跡（加算）と黒い軌跡（半透明）を、それぞれまとめて描く。どちらも奥行きは書かない
+        for (int pass = 0; pass < 2; pass++) {
+            boolean dark = pass == 1;
+            net.minecraft.client.renderer.RenderType type = dark ? luckytail.katanacraft.client.ult.FxTypes.DARK : luckytail.katanacraft.client.ult.FxTypes.GLOW;
+            VertexConsumer vc = null;
+            for (Slash s : SLASHES) {
+                if (s.style.dark() != dark) continue;
+                float age = now - (s.startTick + s.delay);
+                if (age < 0) continue;
+                Entity owner = mc.level.getEntity(s.ownerId);
+                if (owner == null) continue;
+                if (vc == null) vc = buffers.getBuffer(type);
+                // 持ち主に追従（突進中でもついてくる）
+                Vec3 origin = owner.getPosition(pt).add(0, s.height, 0).add(s.forward.scale(s.forwardOffset));
+                drawSlash(vc, m, s, origin, age);
             }
-            if (age < 0) continue;
-            Entity owner = mc.level.getEntity(s.ownerId);
-            if (owner == null) {
-                it.remove();
-                continue;
-            }
-            // 持ち主に追従（突進中でもついてくる）
-            Vec3 origin = owner.getPosition(pt).add(0, s.height, 0).add(s.forward.scale(s.forwardOffset));
-            drawSlash(vc, m, s, origin, age);
+            if (vc != null) buffers.endBatch(type);
         }
         pose.popPose();
-        buffers.endBatch(luckytail.katanacraft.client.ult.FxTypes.GLOW);
     }
 
     private static void drawSlash(VertexConsumer vc, Matrix4f m, Slash s, Vec3 c, float age) {
@@ -194,7 +204,7 @@ public final class ClientSlashFx {
             float ph1 = -half + 2F * half * f1;
             // 尾は透明、先端ほど明るい
             float k0 = (float) i / SEGMENTS, k1 = (float) (i + 1) / SEGMENTS;
-            float al0 = INTENSITY * fade * k0 * k0, al1 = INTENSITY * fade * k1 * k1;
+            float al0 = INTENSITY * fade * k0 * k0 * s.style.alphaScale(), al1 = INTENSITY * fade * k1 * k1 * s.style.alphaScale();
             // 太さも先端ほど太く（三日月型）
             float w0 = 0.35F + 0.65F * Mth.sin(k0 * Mth.PI * 0.85F + 0.15F);
             float w1 = 0.35F + 0.65F * Mth.sin(k1 * Mth.PI * 0.85F + 0.15F);
@@ -204,9 +214,9 @@ public final class ClientSlashFx {
             Vec3 m0 = arc(c, F, A, ph0, r1 - (r1 - r0) * w0 * 0.3F), m1 = arc(c, F, A, ph1, r1 - (r1 - r0) * w1 * 0.3F);
 
             // 外側の芯（明るい）: 外周 → 少し内側
-            quad(vc, m, o0, o1, m1, m0, CORE, al0, al1, al1 * 0.9F, al0 * 0.9F);
+            quad(vc, m, o0, o1, m1, m0, s.style.core(), al0, al1, al1 * 0.9F, al0 * 0.9F);
             // 内側のにじみ（紫）: 少し内側 → 内周（透明）
-            quad(vc, m, m0, m1, i1, i0, GLOW, al0 * 0.8F, al1 * 0.8F, 0F, 0F);
+            quad(vc, m, m0, m1, i1, i0, s.style.glow(), al0 * 0.8F, al1 * 0.8F, 0F, 0F);
         }
     }
 

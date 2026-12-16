@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/forge_hammer",
+  "display": {
+    "icon": {
+      "item": "katanacraft:fuigo"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.forge.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.forge.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_fuigo": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:fuigo"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_fuigo"
+    ]
+  ]
+}

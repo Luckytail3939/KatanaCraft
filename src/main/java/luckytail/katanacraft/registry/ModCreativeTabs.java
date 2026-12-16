@@ -35,10 +35,15 @@ public class ModCreativeTabs {
                 output.accept(ModItems.RAIJU_CORE.get());
                 output.accept(ModItems.MAGNETITE_SHARD.get());
                 output.accept(ModItems.RAIJU_SPAWN_EGG.get());
+                output.accept(ModItems.ARACHNE_SPAWN_EGG.get());
+                output.accept(ModItems.HRAESVELGR_SPAWN_EGG.get());
+                output.accept(ModItems.HYDRA_SPAWN_EGG.get());
+                output.accept(ModBlocks.ERODED_BEDROCK.get());
                 output.accept(ModItems.STINGRAY_SPAWN_EGG.get());
                 output.accept(ModBlocks.RAIJU_ALTAR.get());
                 output.accept(ModItems.SHIDEN_TAMAHAGANE.get());
                 output.accept(ModItems.MEISHI_SILK.get());
+                output.accept(ModItems.KAGINAWA.get());
                 output.accept(ModItems.MEMENTO_CRYSTAL.get());
                 output.accept(ModBlocks.MEMENTO_CRYSTAL_CLUSTER.get());
                 output.accept(ModItems.DIVINITY_SERUM.get());
@@ -65,6 +70,10 @@ public class ModCreativeTabs {
                 output.accept(ModBlocks.SCARRED_URUSHI_LOG.get());
                 output.accept(ModBlocks.URUSHI_LEAVES.get());
                 output.accept(ModBlocks.URUSHI_SAPLING.get());
+                output.accept(ModBlocks.MEIKAI_MOSS.get());
+                output.accept(ModBlocks.MEIFU_SOIL.get());
+                output.accept(ModBlocks.MOONLIGHT_GRASS.get());
+                output.accept(ModBlocks.TSUKIMI_LEAVES.get());
                 output.accept(ModItems.URUSHI_BUCKET.get());
                 output.accept(ModItems.TSUBAKI_BUSH.get());
                 output.accept(ModItems.TSUBAKI_SEEDS.get());

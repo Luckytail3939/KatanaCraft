@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "equipment",
+  "pattern": [
+    " IT",
+    " SI",
+    "S  "
+  ],
+  "key": {
+    "T": {
+      "item": "minecraft:tripwire_hook"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "S": {
+      "item": "katanacraft:meishi_silk"
+    }
+  },
+  "result": {
+    "item": "katanacraft:kaginawa"
+  }
+}

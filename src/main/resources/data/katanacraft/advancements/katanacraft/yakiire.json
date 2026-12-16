@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/tsuchioki",
+  "display": {
+    "icon": {
+      "item": "katanacraft:blade_yakiire"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.yakiire.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.yakiire.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_blade_yakiire": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:blade_yakiire"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_blade_yakiire"
+    ]
+  ]
+}

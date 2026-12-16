@@ -51,6 +51,7 @@ public final class ShaderCompat {
             luckytail.katanacraft.client.goku.GokuClient.class,
             luckytail.katanacraft.client.jinrai.JinraiClient.class,
             luckytail.katanacraft.client.jorogumo.JorogumoClient.class,
+            luckytail.katanacraft.client.meishi.MeishiFx.class,
             luckytail.katanacraft.client.raiei.RaieiClient.class,
             luckytail.katanacraft.client.ult.UltRenderer.class,
             luckytail.katanacraft.client.shinkoku.ShinkokuClient.class,

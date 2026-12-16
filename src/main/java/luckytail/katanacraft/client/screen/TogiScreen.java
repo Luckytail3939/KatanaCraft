@@ -212,11 +212,18 @@ public class TogiScreen extends AbstractContainerScreen<TogiMenu> {
     // ---- 刀身の形（画面座標） ----
     private float bladeX(float u) { return leftPos + STONE_X + 6 + u * (STONE_W - 12); }
     private float bladeU(double mx) { return (float) ((mx - leftPos - STONE_X - 6) / (STONE_W - 12)); }
-    private float edgeY(float u) { return topPos + STONE_Y + STONE_H - 12 - 8F * Mth.sin((float) Math.PI * u); }
+    private static final float B_ROOT = 14F, B_TIP = 10F, KISSAKI = 0.89F;
+    private static float straightWidth(float u) { return B_ROOT - (B_ROOT - B_TIP) * (u - TANG) / (1F - TANG); }
+    /** 刃先の線（ゆるやかな反りで先が少し上がる。切先では刃が棟へ向かって反り上がる） */
+    private float edgeY(float u) {
+        float e = topPos + STONE_Y + STONE_H - 10 - 3F * u - 7F * Mth.sin((float) Math.PI * u);
+        if (u > KISSAKI) e -= straightWidth(u) - bladeWidth(u);
+        return e;
+    }
     private float bladeWidth(float u) {
-        if (u < TANG) return 8F;
-        if (u < 0.88F) return 18F - 5F * (u - TANG) / (0.88F - TANG);
-        return 13F * (float) Math.pow(Math.max(0F, 1F - (u - 0.88F) / 0.12F), 0.6);
+        if (u < TANG) return B_ROOT * 0.55F;
+        if (u < KISSAKI) return straightWidth(u);
+        return straightWidth(KISSAKI) * (float) Math.pow(Math.max(0F, 1F - (u - KISSAKI) / (1F - KISSAKI)), 0.75);
     }
     private int segment(float u) {
         return Mth.clamp((int) ((u - TANG) / (1F - TANG) * N), 0, N - 1);
@@ -232,13 +239,18 @@ public class TogiScreen extends AbstractContainerScreen<TogiMenu> {
         for (int px = x0; px < x1; px++) {
             float u = (px - bladeX(0)) / (STONE_W - 12);
             float edge = edgeY(u), w = bladeWidth(u);
-            if (u < TANG) { // 茎
-                g.fill(px, Math.round(edge - 3 - w), px + 1, Math.round(edge - 3), 0xFF3A3530);
+            if (u < TANG) { // 茎（なかご）: 錆びた鉄、鑢目
+                int tt = Math.round(edge - 3 - w), tb = Math.round(edge - 3);
+                g.fill(px, tt - 1, px + 1, tb + 1, 0xFF141216);
+                g.fill(px, tt, px + 1, tb, (px & 1) == 0 ? 0xFF4A3A30 : 0xFF3E3028);
+                g.fill(px, tt, px + 1, tt + 1, 0xFF5E4A3C);
                 continue;
             }
             int i = segment(u);
             float s = done ? 0.08F : surface[i];
             int top = Math.round(edge - w), bottom = Math.round(edge), shinogi = Math.round(edge - w * 0.62F);
+            if (bottom - top < 1) bottom = top + 1;
+            g.fill(px, top - 1, px + 1, bottom + 1, 0xFF141216); // 縁（アイコンと同じドット絵の黒い縁）
             // 研ぎ目が細かいほど明るい（鏡面）
             float shine = 1F - Mth.clamp(s, 0F, 1F);
             int ji = lerpColor(0x6E727A, 0xC8CED8, shine);      // 地
@@ -266,11 +278,19 @@ public class TogiScreen extends AbstractContainerScreen<TogiMenu> {
             // 刃の減り（減りすぎは赤く）
             float over = (done ? SteelData.getInt(b, "Wear", 0) / 100F : wear[i]) - Smithing.WEAR_LIMIT / 100F;
             if (over > 0F) g.fill(px, bottom - 2, px + 1, bottom, (Math.round(0xE0 * Mth.clamp(over * 4F, 0.2F, 1F)) << 24) | 0xD04030);
+            else g.fill(px, bottom - 1, px + 1, bottom, (Math.round(0x40 + 0xA0 * shine) << 24) | 0xFFFFFF); // 刃先の光（研ぐほど強く）
         }
-        // はばき
+        // 目釘穴
+        int mx = Math.round(bladeX(TANG * 0.45F));
+        float me = edgeY(TANG * 0.45F) - 3 - bladeWidth(0) / 2F;
+        g.fill(mx - 1, Math.round(me) - 1, mx + 1, Math.round(me) + 1, 0xFF141216);
+        // はばき（金。上に光）
         int hx = Math.round(bladeX(TANG));
         float e = edgeY(TANG);
-        g.fill(hx - 3, Math.round(e - 21), hx + 1, Math.round(e + 1), 0xFFC89A3A);
+        int ht = Math.round(e - bladeWidth(TANG + 0.001F) - 2), hb = Math.round(e + 1);
+        g.fill(hx - 4, ht - 1, hx + 2, hb + 1, 0xFF141216);
+        g.fill(hx - 3, ht, hx + 1, hb, 0xFFC89A3A);
+        g.fill(hx - 3, ht, hx - 2, hb, 0xFFF0CC70);
         // 刃切れ
         if (cracked) {
             int cx = Math.round(bladeX(0.62F));

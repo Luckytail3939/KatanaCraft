@@ -44,10 +44,13 @@ public final class AttackHelper {
         double cosHalf = Math.cos(Math.toRadians(arcDeg / 2.0));
         int fire = EnchantmentHelper.getFireAspect(p);
         AABB box = p.getBoundingBox().inflate(range, 1.0, range);
+        // 頭上を飛ぶ大きな鳥（フレースヴェルグ）は、少し高い所まで届く
+        AABB tall = p.getBoundingBox().inflate(range, 3.5, range);
 
         int hits = 0;
-        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, box,
+        for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, tall,
                 t -> t != p && t.isAlive() && !p.isAlliedTo(t) && !t.isSpectator()
+                        && (t instanceof luckytail.katanacraft.entity.hraesvelgr.HraesvelgrEntity || t.getBoundingBox().intersects(box))
                         && !(t instanceof TamableAnimal ta && ta.isOwnedBy(p)))) {
             Vec3 to = e.position().subtract(p.position());
             Vec3 flat = new Vec3(to.x, 0, to.z);
@@ -66,6 +69,20 @@ public final class AttackHelper {
                 if (fire > 0) e.setSecondsOnFire(fire * 4);
                 EnchantmentHelper.doPostDamageEffects(p, e);
                 level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(0.6), e.getZ(), 8, 0.2, 0.2, 0.2, 0.3);
+            }
+        }
+        // ヒュドラの首（部位の当たり判定）
+        for (luckytail.katanacraft.entity.hydra.HydraHeadPart part : level.getEntitiesOfClass(luckytail.katanacraft.entity.hydra.HydraHeadPart.class, tall,
+                t -> t.isPickable())) {
+            Vec3 to = part.position().subtract(p.position());
+            Vec3 flat = new Vec3(to.x, 0, to.z);
+            double dist = flat.length();
+            if (dist - part.getBbWidth() / 2.0 > range) continue;
+            if (arcDeg < 360 && dist > 0.6 && flat.normalize().dot(look) < cosHalf) continue;
+            float dmg = base * mult * KatanaStats.sharpnessMultiplier(stack);
+            if (part.hurt(p.damageSources().playerAttack(p), dmg)) {
+                hits++;
+                level.sendParticles(ParticleTypes.CRIT, part.getX(), part.getY() + 1, part.getZ(), 8, 0.3, 0.3, 0.3, 0.3);
             }
         }
         if (hits > 0) {

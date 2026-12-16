@@ -1,6 +1,7 @@
 {
   "replace": false,
   "values": [
-    "katanacraft:urushi_leaves"
+    "katanacraft:urushi_leaves",
+    "katanacraft:tsukimi_leaves"
   ]
 }

@@ -17,7 +17,7 @@ import net.minecraft.world.item.ItemStack;
 import java.util.List;
 
 /**
- * 技の台の画面。
+ * 継承の座の画面。
  *  左: 刀を置く枠と、刀の魂の段階
  *  右: 技の一覧。会得した技を押すと装備／取り外し（装備できるのは2つまで）
  */
@@ -63,10 +63,16 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         ItemStack k = menu.katana();
         boolean has = k.getItem() instanceof KatanaItem;
 
-        // 刀の枠（大きめの台座）
+        // 刀の枠（大きめの台座）と、その上でゆっくり回る継承の魔法陣
         g.fill(x + 8, y + 22, x + 68, y + 124, 0xFF1A1320);
         g.fill(x + 9, y + 23, x + 67, y + 123, 0xFF2E2338);
+        float time = (minecraft != null && minecraft.level != null ? minecraft.level.getGameTime() : 0) + partialTick;
+        magicCircle(g, x + WazaMenu.KATANA_X + 8, y + WazaMenu.KATANA_Y + 8, time, has);
         slotBg(g, x + WazaMenu.KATANA_X, y + WazaMenu.KATANA_Y);
+        // 持ち物の枠
+        for (int row = 0; row < 3; row++)
+            for (int col = 0; col < 9; col++) slotBg(g, x + WazaMenu.INV_X + col * 18, y + WazaMenu.INV_Y + row * 18);
+        for (int col = 0; col < 9; col++) slotBg(g, x + WazaMenu.INV_X + col * 18, y + WazaMenu.INV_Y + 58);
         if (!has) {
             smallCentered(g, Component.translatable("gui.katanacraft.waza.place"), x + 38, y + 70, C_DIM);
         } else {
@@ -106,10 +112,10 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
             int bg = on ? 0xFF4A2F66 : learned ? (hover == i ? 0xFF3C2C4C : 0xFF30243C) : 0xFF1E1826;
             g.fill(rx, ry, rx + LIST_W, ry + ROW_H, on ? C_GOLD : 0xFF0E0A12);
             g.fill(rx + 1, ry + 1, rx + LIST_W - 1, ry + ROW_H - 1, bg);
-            // 印
-            g.drawString(font, on ? "◆" : "◇", rx + 5, ry + 8, on ? C_GOLD : learned ? C_TEXT : C_LOCK, false);
+            // 技のアイコンと枠
+            techIcon(g, t, rx + 2, ry + 1, on, learned, time);
             Component name = learned || !has ? t.displayName() : Component.literal("？？？");
-            g.drawString(font, name, rx + 16, ry + 3, learned ? C_TEXT : C_LOCK, false);
+            g.drawString(font, name, rx + 27, ry + 3, learned ? C_TEXT : C_LOCK, false);
             Component sub;
             int subColor = C_DIM;
             if (!has) sub = Component.translatable("gui.katanacraft.waza.need", t.level);
@@ -122,7 +128,7 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
             else if (!learned) sub = Component.translatable("gui.katanacraft.waza.need", t.level);
             else if (on) { sub = Component.translatable("gui.katanacraft.waza.equipped"); subColor = C_GOLD; }
             else sub = Component.translatable("gui.katanacraft.waza.click");
-            small(g, sub, rx + 16, ry + 14, subColor);
+            small(g, sub, rx + 27, ry + 14, subColor);
             if (t.isUltimate() && learned) {
                 // 必要な八芒星（灯っている数）
                 drawStars(g, rx + LIST_W - 4 - t.starCost * 5, ry + 3, Math.min(KatanaSoul.stars(k), t.starCost), t.starCost);
@@ -141,6 +147,104 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
                     g.pose().popPose();
                 }
             }
+        }
+    }
+
+    /** 継承の魔法陣（外の輪・回る刻印・八芒星・内の輪）。刀が置かれていると明るく速く回る */
+    private static void magicCircle(GuiGraphics g, int cx, int cy, float t, boolean active) {
+        float k = active ? 1F : 0.55F, spd = active ? 1F : 0.4F;
+        float pulse = 0.85F + 0.15F * Mth.sin(t * 0.12F);
+        int gold = argb(0.55F * k * pulse, 0xF2D45C), purple = argb(0.6F * k * pulse, 0xB98CFF), faint = argb(0.28F * k, 0xB98CFF);
+        // 中心の淡い光
+        for (int r = 14; r > 0; r -= 2) g.fill(cx - r, cy - r, cx + r, cy + r, argb(0.025F * k * pulse, 0x9B4DFF));
+        ring(g, cx, cy, 21.5F, gold);
+        ring(g, cx, cy, 19.5F, faint);
+        // 回る刻印（外周）
+        float a0 = t * 0.9F * spd;
+        for (int i = 0; i < 24; i++) {
+            double a = Math.toRadians(a0 + i * 15);
+            int px = Math.round(cx + (float) Math.cos(a) * 20.5F), py = Math.round(cy + (float) Math.sin(a) * 20.5F);
+            int len = i % 3 == 0 ? 2 : 1;
+            g.fill(px, py, px + len, py + len, i % 3 == 0 ? gold : purple);
+        }
+        // 八芒星（逆回り）
+        float a1 = -t * 0.6F * spd;
+        float[][] pts = new float[8][];
+        for (int i = 0; i < 8; i++) {
+            double a = Math.toRadians(a1 + i * 45);
+            pts[i] = new float[] {cx + (float) Math.cos(a) * 17.5F, cy + (float) Math.sin(a) * 17.5F};
+        }
+        for (int i = 0; i < 8; i++) line(g, pts[i], pts[(i + 3) % 8], purple);
+        // 内の輪と点
+        ring(g, cx, cy, 11.5F, gold);
+        float a2 = t * 1.6F * spd;
+        for (int i = 0; i < 12; i++) {
+            double a = Math.toRadians(a2 + i * 30);
+            int px = Math.round(cx + (float) Math.cos(a) * 9.5F), py = Math.round(cy + (float) Math.sin(a) * 9.5F);
+            g.fill(px, py, px + 1, py + 1, purple);
+        }
+    }
+
+    private static int argb(float a, int rgb) {
+        return (Math.round(Mth.clamp(a, 0F, 1F) * 255) << 24) | rgb;
+    }
+
+    private static void ring(GuiGraphics g, int cx, int cy, float r, int color) {
+        int n = Math.max(24, Math.round(r * 6.3F));
+        int lx = Integer.MIN_VALUE, ly = 0;
+        for (int i = 0; i < n; i++) {
+            double a = i * Math.PI * 2 / n;
+            int px = Math.round(cx + (float) Math.cos(a) * r), py = Math.round(cy + (float) Math.sin(a) * r);
+            if (px == lx && py == ly) continue;
+            g.fill(px, py, px + 1, py + 1, color);
+            lx = px;
+            ly = py;
+        }
+    }
+
+    private static void line(GuiGraphics g, float[] a, float[] b, int color) {
+        int n = Math.round(Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1])));
+        for (int i = 0; i <= n; i++) {
+            float u = n == 0 ? 0 : i / (float) n;
+            int px = Math.round(a[0] + (b[0] - a[0]) * u), py = Math.round(a[1] + (b[1] - a[1]) * u);
+            g.fill(px, py, px + 1, py + 1, color);
+        }
+    }
+
+    /** 技のアイコン（22×22 の枠つき）。装備中は金の枠が光り、奥義は紫、覚えた技は銀、まだの技は暗い */
+    private static void techIcon(GuiGraphics g, KatanaTechnique t, int x, int y, boolean on, boolean learned, float time) {
+        int outer = 0xFF0C0810;
+        int frame = on ? 0xFFF2D45C : !learned ? 0xFF3A3046 : t.isUltimate() ? 0xFF9B6BE0 : 0xFFB8B4C4;
+        int inner = on ? 0xFF8A6A20 : !learned ? 0xFF221A2A : t.isUltimate() ? 0xFF4A2F70 : 0xFF5A566A;
+        g.fill(x, y, x + 22, y + 22, outer);
+        g.fill(x + 1, y + 1, x + 21, y + 21, frame);
+        g.fill(x + 2, y + 2, x + 20, y + 20, inner);
+        g.fill(x + 3, y + 3, x + 19, y + 19, 0xFF120D18);
+        // 四隅の飾り
+        int deco = on ? 0xFFFFF0A0 : learned ? 0xFFE8E4F4 : 0xFF4A4056;
+        g.fill(x, y, x + 3, y + 1, deco); g.fill(x, y, x + 1, y + 3, deco);
+        g.fill(x + 19, y, x + 22, y + 1, deco); g.fill(x + 21, y, x + 22, y + 3, deco);
+        g.fill(x, y + 21, x + 3, y + 22, deco); g.fill(x, y + 19, x + 1, y + 22, deco);
+        g.fill(x + 19, y + 21, x + 22, y + 22, deco); g.fill(x + 21, y + 19, x + 22, y + 22, deco);
+        float tint = learned ? 1F : 0.3F;
+        com.mojang.blaze3d.systems.RenderSystem.enableBlend();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(tint, tint, learned ? 1F : 0.38F, 1F);
+        g.pose().pushPose();
+        g.pose().translate(x + 3, y + 3, 0);
+        g.pose().scale(16F / 32F, 16F / 32F, 1F);
+        g.blit(net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(luckytail.katanacraft.Katanacraft.MODID,
+                "textures/gui/technique/" + t.id + ".png"), 0, 0, 0F, 0F, 32, 32, 32, 32);
+        g.pose().popPose();
+        com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1F, 1F, 1F, 1F);
+        // 装備中は枠に光が走る
+        if (on) {
+            int p = Math.floorMod((int) (time * 1.2F), 80);
+            int px, py;
+            if (p < 20) { px = x + 1 + p; py = y + 1; }
+            else if (p < 40) { px = x + 20; py = y + 1 + (p - 20); }
+            else if (p < 60) { px = x + 20 - (p - 40); py = y + 20; }
+            else { px = x + 1; py = y + 20 - (p - 60); }
+            g.fill(px, py, px + 1, py + 1, 0xFFFFFFFF);
         }
     }
 

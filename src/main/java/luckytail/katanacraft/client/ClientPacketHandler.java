@@ -34,6 +34,10 @@ public final class ClientPacketHandler {
             if (player == mc.player && action == KatanaAction.DASH_STORM) {
                 ClientPoseControl.startDashCrouch();
             }
+            if (player == mc.player && action == KatanaAction.ART
+                    && player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem k && k.getArtCrouchTicks() > 0) {
+                ClientPoseControl.startCrouch(k.getArtCrouchTicks());
+            }
         }
     }
 }

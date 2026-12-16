@@ -1,0 +1,67 @@
+{
+  "parent": "katanacraft:katanacraft/samegawa",
+  "display": {
+    "icon": {
+      "item": "katanacraft:tsuba"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.koshirae.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.koshirae.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tsuba": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:tsuba"
+            ]
+          }
+        ]
+      }
+    },
+    "has_tsuka": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:tsuka"
+            ]
+          }
+        ]
+      }
+    },
+    "has_saya": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:saya"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_tsuba"
+    ],
+    [
+      "has_tsuka"
+    ],
+    [
+      "has_saya"
+    ]
+  ]
+}

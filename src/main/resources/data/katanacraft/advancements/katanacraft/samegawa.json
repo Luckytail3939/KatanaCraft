@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/root",
+  "display": {
+    "icon": {
+      "item": "katanacraft:samegawa"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.samegawa.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.samegawa.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_samegawa": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:samegawa"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_samegawa"
+    ]
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/aratogi",
+  "display": {
+    "icon": {
+      "item": "katanacraft:blade_togi"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.togi.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.togi.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_blade_togi": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:blade_togi"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_blade_togi"
+    ]
+  ]
+}

@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/yakiire",
+  "display": {
+    "icon": {
+      "item": "katanacraft:blade_aratogi"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.aratogi.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.aratogi.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_blade_aratogi": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:blade_aratogi"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_blade_aratogi"
+    ]
+  ]
+}

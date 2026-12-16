@@ -21,6 +21,12 @@ public final class ModStructures {
     public static final RegistryObject<StructurePieceType> RAIJU_SHRINE_PIECE = PIECES.register("raiju_shrine",
             () -> (StructurePieceType.StructureTemplateType) RaijuShrinePiece::new);
 
+    public static final RegistryObject<StructureType<MeikumoNestStructure>> MEIKUMO_NEST = STRUCTURE_TYPES.register("meikumo_nest",
+            () -> () -> MeikumoNestStructure.CODEC);
+
+    public static final RegistryObject<StructurePieceType> MEIKUMO_NEST_PIECE = PIECES.register("meikumo_nest",
+            () -> (StructurePieceType.ContextlessType) (tag) -> new MeikumoNestPiece(null, tag));
+
     public static void register(IEventBus bus) {
         STRUCTURE_TYPES.register(bus);
         PIECES.register(bus);

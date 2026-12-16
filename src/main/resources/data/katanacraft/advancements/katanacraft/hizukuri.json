@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/kobuse",
+  "display": {
+    "icon": {
+      "item": "katanacraft:blade_hizukuri"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.hizukuri.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.hizukuri.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_blade_hizukuri": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:blade_hizukuri"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_blade_hizukuri"
+    ]
+  ]
+}

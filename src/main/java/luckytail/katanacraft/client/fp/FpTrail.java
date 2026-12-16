@@ -55,8 +55,11 @@ final class FpTrail {
 
     static void render(MultiBufferSource buffers, float now) {
         if (SAMPLES.size() < 2) return;
-        // 奥行きを書かない加算の光（影 MOD で、通った所の影が消えたり水が透けたりしないように）
-        VertexConsumer vc = buffers.getBuffer(luckytail.katanacraft.client.ult.FxTypes.GLOW);
+        // 刀ごとの色（紫電: 紫／打刀: 灰／冥糸: 黒）。奥行きは書かない（影 MOD で影が消えたり水が透けたりしないように）
+        var mcp = net.minecraft.client.Minecraft.getInstance().player;
+        luckytail.katanacraft.client.TrailStyle style = mcp == null ? luckytail.katanacraft.client.TrailStyle.SHIDEN
+                : luckytail.katanacraft.client.TrailStyle.of(mcp.getMainHandItem());
+        VertexConsumer vc = buffers.getBuffer(style.renderType());
         Matrix4f id = new Matrix4f();
         Iterator<Sample> it = SAMPLES.iterator();
         Sample a = it.next();
@@ -78,7 +81,7 @@ final class FpTrail {
                     float t = Mth.lerp(u, a.t, b.t);
                     float life = 1F - (now - t) / LIFE;
                     float al = life <= 0 ? 0F : life * life * strength;
-                    if (pBase != null && (al > 0.005F || pAl > 0.005F)) ribbon(vc, id, pBase, pTip, base, tip, pAl, al);
+                    if (pBase != null && (al > 0.005F || pAl > 0.005F)) ribbon(vc, id, style, pBase, pTip, base, tip, pAl * style.alphaScale(), al * style.alphaScale());
                     pBase = base;
                     pTip = tip;
                     pAl = al;
@@ -89,12 +92,12 @@ final class FpTrail {
     }
 
     /** 刀身の根元側は透明、切っ先側ほど明るい帯（芯と、紫のにじみ） */
-    private static void ribbon(VertexConsumer vc, Matrix4f m, Vector3f b0, Vector3f t0, Vector3f b1, Vector3f t1, float a0, float a1) {
+    private static void ribbon(VertexConsumer vc, Matrix4f m, luckytail.katanacraft.client.TrailStyle st, Vector3f b0, Vector3f t0, Vector3f b1, Vector3f t1, float a0, float a1) {
         Vector3f c0 = new Vector3f(b0).lerp(t0, 0.82F), c1 = new Vector3f(b1).lerp(t1, 0.82F);
         // にじみ: 根元(透明) → 芯の手前
-        quad(vc, m, b0, b1, c1, c0, GLOW, 0F, 0F, a1 * 0.55F, a0 * 0.55F);
+        quad(vc, m, b0, b1, c1, c0, st.glow(), 0F, 0F, a1 * 0.55F, a0 * 0.55F);
         // 芯: 切っ先寄りの細い明るい帯
-        quad(vc, m, c0, c1, t1, t0, CORE, a0 * 0.9F, a1 * 0.9F, a1, a0);
+        quad(vc, m, c0, c1, t1, t0, st.core(), a0 * 0.9F, a1 * 0.9F, a1, a0);
     }
 
     private static void quad(VertexConsumer vc, Matrix4f m, Vector3f a, Vector3f b, Vector3f c, Vector3f d, float[] col,

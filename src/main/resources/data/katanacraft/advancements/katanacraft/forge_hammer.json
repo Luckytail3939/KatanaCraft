@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/root",
+  "display": {
+    "icon": {
+      "item": "katanacraft:forge_hammer"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.forge_hammer.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.forge_hammer.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_forge_hammer": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:forge_hammer"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_forge_hammer"
+    ]
+  ]
+}

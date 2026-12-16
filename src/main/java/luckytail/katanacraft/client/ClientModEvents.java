@@ -27,6 +27,13 @@ import net.minecraftforge.registries.ForgeRegistries;
 public final class ClientModEvents {
     private ClientModEvents() {}
 
+    /** 「Mods」画面の「設定」ボタンで、KatanaCraft の設定画面を開く（Katanacraft のコンストラクタから、クライアントの時だけ呼ぶ） */
+    public static void registerConfigScreen(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext context) {
+        context.registerExtensionPoint(net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory.class,
+                () -> new net.minecraftforge.client.ConfigScreenHandler.ConfigScreenFactory(
+                        (mc, parent) -> new luckytail.katanacraft.client.screen.KatanaConfigScreen(parent)));
+    }
+
     @SubscribeEvent
     public static void onClientSetup(FMLClientSetupEvent event) {
         event.enqueueWork(() -> {
@@ -69,6 +76,10 @@ public final class ClientModEvents {
 
     /** プレイヤーの描画に「帯刀」レイヤーを追加（通常体型・細身体型の両方） */
     @SubscribeEvent
+    public static void onRegisterLayers(EntityRenderersEvent.RegisterLayerDefinitions event) {
+    }
+
+    @SubscribeEvent
     public static void onAddLayers(EntityRenderersEvent.AddLayers event) {
         for (String skin : event.getSkins()) {
             PlayerRenderer renderer = event.getSkin(skin);
@@ -79,6 +90,7 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         event.register(ClientKeys.GUARD);
+        event.register(ClientKeys.TECH_WHEEL);
     }
 
     @SubscribeEvent
@@ -89,8 +101,10 @@ public final class ClientModEvents {
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "runes", KatanaHud.RUNES);
         // ホットバーの右に奥義のゲージ（奥義を装備した紫電を持っている時）
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "ult_gauge", luckytail.katanacraft.client.ult.UltHud.GAUGE);
+        event.registerAboveAll("technique_wheel", luckytail.katanacraft.client.ult.TechniqueRadialScreen.OVERLAY);
         event.registerBelowAll("jinrai_tint", luckytail.katanacraft.client.jinrai.JinraiClient.TINT);
         event.registerBelowAll("chikurai_edge", luckytail.katanacraft.client.chikurai.ChikuraiClient.EDGE);
+        event.registerBelowAll("hydra_tornado_edge", luckytail.katanacraft.client.hydra.HydraClientFx.TORNADO_EDGE);
     }
 
     /** 地上の空の描き方（止まった時の中では雨や雪も止まる。それ以外はバニラのまま） */
@@ -98,6 +112,8 @@ public final class ClientModEvents {
     public static void onDimensionEffects(net.minecraftforge.client.event.RegisterDimensionSpecialEffectsEvent event) {
         event.register(net.minecraft.world.level.dimension.BuiltinDimensionTypes.OVERWORLD_EFFECTS,
                 new luckytail.katanacraft.client.ult.FrozenWeather());
+        // 冥界第一層の空（大穴の上の月・ふつうの雲なし）
+        event.register(luckytail.katanacraft.client.meikai.MeikaiSky.EFFECTS_ID, new luckytail.katanacraft.client.meikai.MeikaiSky.Effects());
     }
 
     /** 奥義の演出用の粒子 */
@@ -106,6 +122,8 @@ public final class ClientModEvents {
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.GLOW.get(), luckytail.katanacraft.client.particle.FxParticles.GlowProvider::new);
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.MIST.get(), luckytail.katanacraft.client.particle.FxParticles.MistProvider::new);
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.ASH.get(), luckytail.katanacraft.client.particle.FxParticles.AshProvider::new);
+        event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.FALLS_MIST.get(), luckytail.katanacraft.client.meikai.FallsMist.Provider::new);
+        event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.VENOM_DROP.get(), luckytail.katanacraft.client.hydra.VenomDrop.Provider::new);
     }
 
     /** 止まった時の白黒シェーダー */
@@ -145,6 +163,19 @@ public final class ClientModEvents {
     @SubscribeEvent
     public static void onRegisterRenderers(EntityRenderersEvent.RegisterRenderers event) {
         event.registerEntityRenderer(ModEntities.SLASH_WAVE.get(), SlashWaveRenderer::new);
+        event.registerEntityRenderer(ModEntities.SPIRIT_SPIDERLING.get(), luckytail.katanacraft.client.spirit.SpiritSpiderlingRenderer::new);
+        event.registerEntityRenderer(ModEntities.HYDRA.get(), luckytail.katanacraft.client.hydra.HydraRenderer::new);
+        event.registerEntityRenderer(ModEntities.HYDRA_VENOM.get(), luckytail.katanacraft.client.hydra.HydraVenomRenderer::new);
+        event.registerEntityRenderer(ModEntities.HYDRA_GEYSER.get(), luckytail.katanacraft.client.hydra.HydraGeyserRenderer::new);
+        event.registerEntityRenderer(ModEntities.HYDRA_WAVE.get(), luckytail.katanacraft.client.hydra.HydraWaveRenderer::new);
+        event.registerEntityRenderer(ModEntities.HYDRA_TORNADO.get(), luckytail.katanacraft.client.hydra.HydraTornadoRenderer::new);
+        event.registerEntityRenderer(ModEntities.HYDRA_MORTAR.get(), luckytail.katanacraft.client.hydra.HydraMortarRenderer::new);
+        event.registerEntityRenderer(ModEntities.KAGINAWA_HOOK.get(), luckytail.katanacraft.client.hraesvelgr.KaginawaHookRenderer::new);
+        event.registerEntityRenderer(ModEntities.HRAESVELGR.get(), luckytail.katanacraft.client.hraesvelgr.HraesvelgrRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARACHNE.get(), luckytail.katanacraft.client.arachne.ArachneRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARACHNE_STRAND.get(), luckytail.katanacraft.client.arachne.ArachneStrandRenderer::new);
+        event.registerEntityRenderer(ModEntities.ARACHNE_VENOM.get(), luckytail.katanacraft.client.arachne.ArachneVenomRenderer::new);
+        event.registerEntityRenderer(ModEntities.SPIRIT_WEB.get(), net.minecraft.client.renderer.entity.ThrownItemRenderer::new);
         event.registerEntityRenderer(ModEntities.RAIJU.get(), luckytail.katanacraft.client.raiju.RaijuRenderer::new);
         event.registerEntityRenderer(ModEntities.STINGRAY.get(), luckytail.katanacraft.client.stingray.StingrayRenderer::new);
         event.registerEntityRenderer(ModEntities.RAIJU_BOLT.get(), luckytail.katanacraft.client.raiju.RaijuBoltRenderer::new);

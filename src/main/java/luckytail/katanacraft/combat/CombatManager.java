@@ -76,6 +76,7 @@ public final class CombatManager {
                 || RaikyoManager.isActive(p)) return;
         CombatState s = get(p);
         float before = s.ultGauge;
+        amount *= luckytail.katanacraft.enchant.KatanaEnchants.gaugeMultiplier(p);
         s.ultGauge = Math.min(ULT_GAUGE_MAX, s.ultGauge + amount);
         if (before < ULT_GAUGE_MAX && s.ultGauge >= ULT_GAUGE_MAX) {
             AttackHelper.sound(p, SoundEvents.BEACON_POWER_SELECT, 0.7F, 0.6F);
@@ -92,6 +93,13 @@ public final class CombatManager {
         s.parryTicks = 0;
         s.guardHeld = false;
         startAction(p, s, KatanaAction.ULTIMATE, UltimateManager.endTick(luckytail.katanacraft.Config.ULT_SHOW_TITLE.get()));
+    }
+
+    /** 固有技の最中で、攻撃を受けない間か（actionTick は artTick の後に進むので 1 引く） */
+    public static boolean artInvulnerable(ServerPlayer p) {
+        CombatState s = STATES.get(p.getUUID());
+        return s != null && s.action == KatanaAction.ART && p.getMainHandItem().getItem() instanceof KatanaItem k
+                && k.isArtInvulnerable(s.actionTick - 1);
     }
 
     /** そのボタンで放つ奥義の番号（-1 で無し） */
@@ -250,6 +258,14 @@ public final class CombatManager {
         s.dirty = true;
     }
 
+    /** 技から、通常の動き（溜め斬りなど）をそのまま出す（体幹は使わない） */
+    public static void performMove(ServerPlayer p, KatanaAction action) {
+        CombatState s = get(p);
+        s.lightStep = 0;
+        s.comboWindow = 0;
+        startAction(p, s, action, action.duration);
+    }
+
     private static void startAction(ServerPlayer p, CombatState s, KatanaAction action, int duration) {
         s.action = action;
         s.actionTick = 0;
@@ -306,7 +322,9 @@ public final class CombatManager {
         }
 
         // 突進連撃のタメ〜突進中は低い姿勢（視点も下がる）
-        boolean crouch = holding && s.action == KatanaAction.DASH_STORM && s.actionTick < KatanaMoves.DASH_CROUCH_TICKS;
+        boolean crouch = holding && ((s.action == KatanaAction.DASH_STORM && s.actionTick < KatanaMoves.DASH_CROUCH_TICKS)
+                || (s.action == KatanaAction.ART && p.getMainHandItem().getItem() instanceof KatanaItem ak
+                    && s.actionTick < ak.getArtCrouchTicks()));
         if (crouch != s.forcedCrouch) {
             p.setForcedPose(crouch ? Pose.CROUCHING : null);
             s.forcedCrouch = crouch;
@@ -466,6 +484,18 @@ public final class CombatManager {
         }
         broadcastAction(p, KatanaAction.PARRY);
         return true;
+    }
+
+    /**
+     * 弾いたのに体幹が少し削られる攻撃（ヒュドラの毒の弾頭など）。弾きで回復した分も打ち消して、最大値の frac 割を削る。
+     * 0 以下になったら崩れる。
+     */
+    public static void chipPostureAfterParry(ServerPlayer p, float frac) {
+        CombatState s = get(p);
+        s.posture -= Config.PARRY_POSTURE_RECOVER.get().floatValue() + maxPosture() * frac;
+        s.ticksSincePostureHit = 0;
+        s.dirty = true;
+        if (s.posture <= 0) breakGuard(p, s);
     }
 
     /** 弾き回数を加算し、規定回数で刀を強化状態にする */

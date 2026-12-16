@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/forge",
+  "display": {
+    "icon": {
+      "item": "katanacraft:tsubaki_oil"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.tsubaki_oil.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.tsubaki_oil.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_tsubaki_oil": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:tsubaki_oil"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_tsubaki_oil"
+    ]
+  ]
+}

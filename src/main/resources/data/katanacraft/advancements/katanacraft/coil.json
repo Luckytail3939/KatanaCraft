@@ -1,0 +1,52 @@
+{
+  "parent": "katanacraft:katanacraft/forge",
+  "display": {
+    "icon": {
+      "item": "katanacraft:copper_wire"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.coil.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.coil.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "has_iron_rod": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:iron_rod"
+            ]
+          }
+        ]
+      }
+    },
+    "has_copper_wire": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:copper_wire"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_iron_rod"
+    ],
+    [
+      "has_copper_wire"
+    ]
+  ]
+}

@@ -13,4 +13,8 @@ public final class ModBiomes {
     /** 漆椿の森: 漆の木と椿の茂みが多い、しっとりした森 */
     public static final ResourceKey<Biome> URUSHI_GROVE = ResourceKey.create(Registries.BIOME,
             ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "urushi_grove"));
+
+    /** 冥蜘蛛の森: 歪んだ森のような青い茸の森。冥界の門が建ち、門番のアラクネがいる */
+    public static final ResourceKey<Biome> MEIKUMO_FOREST = ResourceKey.create(Registries.BIOME,
+            ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "meikumo_forest"));
 }

@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/cube_bottom_top",
+  "textures": {
+    "top": "katanacraft:block/meikai_moss_top",
+    "side": "katanacraft:block/meikai_moss_side",
+    "bottom": "katanacraft:block/meifu_soil"
+  }
+}
