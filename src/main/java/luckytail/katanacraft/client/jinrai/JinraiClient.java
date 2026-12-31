@@ -85,6 +85,9 @@ public final class JinraiClient {
         Minecraft mc = Minecraft.getInstance();
         boolean local = mc.player != null && p.entityId == mc.player.getId();
         if (p.active) {
+            // 雷を身に受けて、弾けさせる
+            if (!ACTIVE.containsKey(p.entityId) && mc.level != null && mc.level.getEntity(p.entityId) instanceof Player pl)
+                luckytail.katanacraft.client.KatanaAnimationHooks.playThirdPerson(pl, "jinrai_cast", 2);
             ACTIVE.put(p.entityId, p.slow);
             if (local) {
                 startTime = ClientKatanaState.clientTicks;
@@ -184,6 +187,7 @@ public final class JinraiClient {
                 ps.pushPose();
                 ps.translate(g.x() - cam.x, g.y() - cam.y, g.z() - cam.z);
                 ps.mulPose(Axis.YP.rotationDegrees(180F - g.bodyYaw()));
+                luckytail.katanacraft.client.ClipPose.body(ps, luckytail.katanacraft.client.ClipPose.current(pl)); // 本体と同じ腰の高さ・ひねり
                 ps.scale(-1F, -1F, 1F);
                 ps.scale(0.9375F, 0.9375F, 0.9375F);
                 ps.translate(0F, -1.501F, 0F);

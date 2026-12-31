@@ -100,7 +100,6 @@ public final class GokuClient {
             c.debrisBlock = st.isAir() || !st.canOcclude() ? net.minecraft.world.level.block.Blocks.STONE.defaultBlockState() : st;
         }
         if (local) beginCamera(c);
-        // 前かがみで刀を前に突き出す（player_animation/goku_thrust.json）
         if (mc.level != null && mc.level.getEntity(p.casterId) instanceof Player pl) {
             // 刀を鞘に納めたまま、柄に手を掛けて低く構える（居合）→ 踏み込みの瞬間に抜く
             // 納刀突進: 最初の敵に当たる直前まで、刀は鞘の中
@@ -324,8 +323,8 @@ public final class GokuClient {
                     // また鞘に納め、次に当たる直前に抜く
                     luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, (e0 - 1) - glide, plan.sheatheClick - glide);
                 }
-                // 当たる瞬間だけ抜いて斬る（居合の1段目と同じ抜き打ち）
-                if (from < e0 - 2 && t >= e0 - 2) luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "light_1", 1);
+                // 当たる瞬間だけ抜いて斬る（横一文字と斬り上げを交互に）
+                if (from < e0 - 2 && t >= e0 - 2) luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, k % 2 == 0 ? "goku_slash" : "goku_slash_b", 1);
             }
         }
         // 打ち上げ → 屈む → 跳ぶ → 叩きつけ
@@ -379,12 +378,13 @@ public final class GokuClient {
         }
         // 納刀
         if (from < plan.recallEnd && t >= plan.recallEnd && caster instanceof Player plr) {
-            luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(plr, "sheathe", 2);
+            luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(plr, "goku_sheathe", 1); // 飛んできた刀を掴み、勢いを流して納める
         }
-        if (from < plan.slamEnd + 3 && t >= plan.slamEnd + 3) {
+        // 刀を残して後ろへ跳び、手をかざして雷を流し込み、刀を呼び戻す
+        if (from < plan.slamEnd + 1 && t >= plan.slamEnd + 1) {
             if (caster instanceof Player pl && !c.animStopped) {
                 c.animStopped = true;
-                luckytail.katanacraft.client.KatanaAnimationHooks.stop(pl, 4);
+                luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "goku_back", 1);
             }
         }
         // 放電: Effekseer のエフェクト（assets/katanacraft/effeks/gokujiraisou_discharge.efkefc）があれば使う
@@ -433,6 +433,11 @@ public final class GokuClient {
 
     private static boolean swordAway(Cast c, float t) {
         return t >= c.plan.slamEnd && t < c.plan.recallEnd;
+    }
+
+    /** 今描いているプレイヤーの、手から離れている刀（離れていなければ空） */
+    public static ItemStack awaySword(Player p) {
+        return hiddenSlot >= 0 && CASTS.containsKey(p.getId()) ? hidden : ItemStack.EMPTY;
     }
 
     @SubscribeEvent

@@ -42,11 +42,16 @@ public final class MeishiFx {
     private static final class Legs {
         final long start;
         final int dur;
-        final Vec3[] strikeAt = new Vec3[8];
-        final float[] strikeTime = new float[8];
-        Legs(long start, int dur) {
+        /** 脚の数（ふつう 8、奥義「黄泉還り」の強化中は 12） */
+        final int count;
+        final Vec3[] strikeAt;
+        final float[] strikeTime;
+        Legs(long start, int dur, int count) {
             this.start = start;
             this.dur = dur;
+            this.count = count;
+            this.strikeAt = new Vec3[count];
+            this.strikeTime = new float[count];
             java.util.Arrays.fill(strikeTime, -100F);
         }
     }
@@ -60,6 +65,10 @@ public final class MeishiFx {
         /** 引っ込めた時刻・戻した時刻（-1 = 無し） */
         float hiddenAt = -1, shownAt = -1;
         float lastMotion = -100;
+        /** 反撃の間、体を向けておく方向と、その始まり */
+        float faceYaw;
+        long faceAt = -100;
+        boolean second;
         Web(long start, long end) {
             this.start = start;
             this.end = end;
@@ -86,23 +95,34 @@ public final class MeishiFx {
         ClientLevel level = mc.level;
         switch (p.kind) {
             case S2CMeishiPacket.GETSURIN_START -> {
-                LEGS.put(p.casterId, new Legs(now, p.a));
+                boolean emp = p.f1 > 0.5F;
+                LEGS.put(p.casterId, new Legs(now, p.a, emp ? luckytail.katanacraft.combat.MeishiTechs.GETSURIN_LEGS_EMPOWERED : 8));
+                if (emp) YomigaeriClient.getsurinMovie(p);
                 if (level != null && level.getEntity(p.casterId) instanceof Player pl) {
                     luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, 0, p.a + 2);
-                    luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "raikyo_flurry", 2);
+                    luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "getsurin_cast", emp ? "getsurin_cast" : "raikyo_flurry", 2);
                 }
+            }
+            case S2CMeishiPacket.MOTION -> {
+                if (level != null && level.getEntity(p.casterId) instanceof Player pl)
+                    luckytail.katanacraft.client.KatanaAnimationHooks.playThirdPerson(pl, p.a == S2CMeishiPacket.MOTION_YOMIYAIBA ? "yomiyaiba" : "yomigumo_cast", 2);
             }
             case S2CMeishiPacket.GETSURIN_SLASH -> {
                 float t = now + (mc.getFrameTime());
                 // 刃の手を振り抜く瞬間に、月の輪が現れる
                 MOONS.add(new Moon(new Vec3(p.x, p.y, p.z), p.f1, p.f2, t + 1.8F, (long) (p.x * 131 + p.z * 71 + p.y * 17 + now)));
                 Legs l = LEGS.get(p.casterId);
-                if (l != null && p.a >= 0 && p.a < 8) {
+                if (l != null && p.a >= 0 && p.a < l.count) {
                     l.strikeAt[p.a] = new Vec3(p.x, p.y, p.z);
                     l.strikeTime[p.a] = t;
                 }
             }
-            case S2CMeishiPacket.KUMOJIN_OPEN -> WEBS.put(p.casterId, new Web(now, now + p.a));
+            case S2CMeishiPacket.KUMOJIN_OPEN -> {
+                WEBS.put(p.casterId, new Web(now, now + p.a));
+                // 左手を地に突いて巣を張る
+                if (level != null && level.getEntity(p.casterId) instanceof Player pl)
+                    luckytail.katanacraft.client.KatanaAnimationHooks.playThirdPerson(pl, "kumojin_cast", 2);
+            }
             case S2CMeishiPacket.THREAD -> {
                 if (p.a == 2) {
                     THREADS.remove(p.casterId);
@@ -160,14 +180,22 @@ public final class MeishiFx {
         if (level == null || !(level.getEntity(p.casterId) instanceof Player pl)) return;
         luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, 0, 22);
         if (w == null || t - w.lastMotion > 9) {
-            luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, p.a == 1 ? "light_1" : "raikyo_flurry", 1);
-            if (w != null) w.lastMotion = t;
+            luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, p.a == 1 ? "kumojin_cut" : w != null && w.second ? "kumojin_counter_b" : "kumojin_counter",
+                    p.a == 1 ? "light_1" : "raikyo_flurry", 1);
+            if (w != null) {
+                w.lastMotion = t;
+                if (p.a != 1) w.second = !w.second; // 2種類の連撃を交互に
+            }
         }
         Vec3 flat = new Vec3(at.x - pl.getX(), 0, at.z - pl.getZ());
         if (flat.lengthSqr() > 1e-4) {
             float yaw = (float) (Mth.atan2(-flat.x, flat.z) * Mth.RAD_TO_DEG);
             pl.yBodyRot = yaw;
             pl.yBodyRotO = yaw;
+            if (w != null) {
+                w.faceYaw = yaw;
+                w.faceAt = ClientKatanaState.clientTicks;
+            }
         }
     }
 
@@ -179,6 +207,18 @@ public final class MeishiFx {
         THREADS.clear();
     }
 
+    /** 反撃の太刀を振り終わるまで、体を相手へ向けておき、そこから顔の向きへ戻す（そのままだと、すぐ正面へ引き戻されてしまう） */
+    private static final int FACE_HOLD = 12, FACE_BACK = 6;
+
+    private static void holdFacing(Player pl, Web w, long now) {
+        long t = now - w.faceAt;
+        if (t < 0 || t > FACE_HOLD + FACE_BACK) return;
+        float back = Mth.clamp((t - FACE_HOLD) / (float) FACE_BACK, 0F, 1F);
+        float prev = Mth.clamp((t - 1 - FACE_HOLD) / (float) FACE_BACK, 0F, 1F);
+        pl.yBodyRotO = Mth.rotLerp(prev, w.faceYaw, pl.yHeadRotO);
+        pl.yBodyRot = pl.yBodyRotO + Mth.wrapDegrees(Mth.rotLerp(back, w.faceYaw, pl.yHeadRot) - pl.yBodyRotO);
+    }
+
     /** 蜘蛛陣の上に、魂の粒が立ちのぼる */
     @SubscribeEvent
     public static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent event) {
@@ -188,12 +228,13 @@ public final class MeishiFx {
         RandomSource r = mc.level.random;
         long now = ClientKatanaState.clientTicks;
         for (Map.Entry<Integer, Web> e : WEBS.entrySet()) {
-            if (now > e.getValue().end || e.getValue().hiddenAt >= 0) continue;
             Entity c = mc.level.getEntity(e.getKey());
+            if (c instanceof Player pl) holdFacing(pl, e.getValue(), now);
+            if (now > e.getValue().end || e.getValue().hiddenAt >= 0) continue;
             if (c == null) continue;
-            for (int i = 0; i < 3; i++) {
+            if (now % 6 == 0) {       // 魂の粒は、ときどき一つだけ
                 double a = r.nextDouble() * Math.PI * 2, d = Math.sqrt(r.nextDouble()) * MeishiTechs.KUMOJIN_R;
-                mc.level.addParticle(i == 0 ? ParticleTypes.SOUL_FIRE_FLAME : ParticleTypes.SOUL, c.getX() + Math.cos(a) * d, c.getY() + 0.1,
+                mc.level.addParticle(ParticleTypes.SOUL, c.getX() + Math.cos(a) * d, c.getY() + 0.1,
                         c.getZ() + Math.sin(a) * d, 0, 0.03 + r.nextDouble() * 0.03, 0);
             }
             for (float[] k : e.getValue().counters) {
@@ -226,6 +267,14 @@ public final class MeishiFx {
         for (Web w : WEBS.values()) w.counters.removeIf(c -> now - c[3] > 10);
         THREADS.values().removeIf(th -> now - th.updated > 4);
 
+        if (!WEBS.isEmpty()) {
+            VertexConsumer floor = buf.getBuffer(FxTypes.GROUND);
+            for (Map.Entry<Integer, Web> e : WEBS.entrySet()) {
+                Entity c = mc.level.getEntity(e.getKey());
+                if (c != null) webFloor(ps, floor, cam, c.getPosition(partial), e.getValue(), now);
+            }
+            buf.endBatch(FxTypes.GROUND);
+        }
         for (int pass = 0; pass < 2; pass++) {
             boolean dark = pass == 0;
             VertexConsumer vc = buf.getBuffer(dark ? FxTypes.DARK : FxTypes.GLOW);
@@ -268,12 +317,16 @@ public final class MeishiFx {
         Vec3 fwd = new Vec3(-Mth.sin(yaw), 0, Mth.cos(yaw));
         Vec3 right = new Vec3(-fwd.z, 0, fwd.x);
         Vec3 up = new Vec3(0, 1, 0);
-        int side = i < 4 ? -1 : 1;
-        int k = i % 4;
-        // 背中の肩甲骨のあたりから、左右に4本ずつ
-        Vec3 root = pos.add(0, 1.45 - k * 0.12, 0).subtract(fwd.scale(0.22)).add(right.scale(side * (0.12 + k * 0.03)));
+        int half = l.count / 2;
+        int side = i < half ? -1 : 1;
+        int k = i % half;
+        float step = 4F / half;   // 8本の時 1
+        // 背中の肩甲骨のあたりから、左右に半分ずつ
+        Vec3 back = new Vec3(side * (0.12 + k * 0.03 * step), 1.45 - k * 0.12 * step, -0.22);
+        if (p instanceof net.minecraft.client.player.AbstractClientPlayer pl) back = luckytail.katanacraft.client.ClipPose.upper(pl, back); // 体の傾き・ひねりについていく
+        Vec3 root = pos.add(0, back.y, 0).add(fwd.scale(back.z)).add(right.scale(back.x));
         // 構え: 上と外へ大きく開き、刃は天を向いて少し前へ反る
-        float ang = (20F + k * 38F) * Mth.DEG_TO_RAD;
+        float ang = (20F + k * 38F * step) * Mth.DEG_TO_RAD;
         Vec3 out = fwd.scale(Mth.cos(ang)).add(right.scale(side * Mth.sin(ang))).normalize();
         float breathe = Mth.sin(now * 0.3F + i * 1.3F) * 0.12F;
         Vec3 elbow = root.add(out.scale(1.25 * grow)).add(0, (0.9 + breathe) * grow, 0);
@@ -310,7 +363,7 @@ public final class MeishiFx {
         float t = now - l.start;
         float grow = ease(t / 6F) * Mth.clamp((l.dur + 6 - t) / 6F, 0F, 1F);
         if (grow <= 0.01F) return;
-        for (int i = 0; i < 8; i++) {
+        for (int i = 0; i < l.count; i++) {
             ArmPose a = armPose(p, partial, l, i, now, grow);
             if (dark) {
                 line(ps, vc, cam, a.root, a.elbow, 0.09F, 0.03F, 0.0F, 0.05F, 0.93F * grow);
@@ -408,145 +461,6 @@ public final class MeishiFx {
         }
     }
 
-    // ---------------------------------------------------------- 蜘蛛陣の派手な飾り
-
-    private static void webExtras(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 c, Web w, float R, float now, float open, float quake,
-                                  Vec3[][] pts, boolean dark) {
-        float t = now - w.start;
-        int spokes = pts[0].length, rings = pts.length - 1;
-        ps.pushPose();
-        ps.translate(c.x - cam.x, c.y - cam.y, c.z - cam.z);
-        if (dark) {
-            // 巣の下に広がる黄泉の闇（光が映えるように）
-            for (int k = 0; k < 4; k++) {
-                float rr = R * (0.3F + k * 0.25F);
-                RaijuFx.ring(ps.last(), vc, rr, R * 0.25F, -0.01F, 0.02F, 0F, 0.04F, 0.16F * open, 24);
-            }
-            ps.popPose();
-            // 糸の一本一本から立ちのぼる黒いオーラ
-            Matrix4f m = ps.last().pose();
-            for (int sp = 0; sp < spokes; sp++) {
-                for (int r = 0; r < rings; r++) aura(m, vc, cam, pts[r][sp], pts[r + 1][sp], now, sp * 31 + r, open, quake);
-            }
-            for (int r = 1; r <= rings; r++) {
-                for (int sp = 0; sp < spokes; sp++) {
-                    Vec3 a = pts[r][sp], b = pts[r][(sp + 1) % spokes];
-                    Vec3 mid = c.add(a.add(b).scale(0.5).subtract(c).scale(0.9));
-                    aura(m, vc, cam, a, mid, now, 500 + r * 17 + sp, open, quake);
-                    aura(m, vc, cam, mid, b, now, 900 + r * 13 + sp, open, quake);
-                }
-            }
-            return;
-        }
-        // 外の刻印の輪: 二重の輪が逆に回り、その間に字が並ぶ
-        float rot = now * 0.01F;
-        RaijuFx.ring(ps.last(), vc, R * 1.28F, 0.05F, 0F, 0.7F, 0.3F, 1F, 0.6F * open, 48);
-        RaijuFx.ring(ps.last(), vc, R * 1.42F, 0.025F, 0F, 0.85F, 0.6F, 1F, 0.5F * open, 48);
-        ps.popPose();
-        for (int k = 0; k < 18; k++) {
-            float a = rot + k * Mth.TWO_PI / 18;
-            float rc = R * 1.35F;
-            Vec3 m0 = c.add(Mth.cos(a) * rc, 0, Mth.sin(a) * rc);
-            Vec3 tu = new Vec3(-Mth.sin(a), 0, Mth.cos(a)).scale(0.12);
-            Vec3 tv = new Vec3(Mth.cos(a), 0, Mth.sin(a)).scale(0.06);
-            int g = (k * 5 + 2) % 4;
-            float al = 0.75F * open;
-            switch (g) {
-                case 0 -> { line(ps, vc, cam, m0.subtract(tu), m0.add(tu), 0.012F, 0.95F, 0.8F, 1F, al); line(ps, vc, cam, m0.subtract(tv), m0.add(tv), 0.012F, 0.95F, 0.8F, 1F, al); }
-                case 1 -> { line(ps, vc, cam, m0.subtract(tu).subtract(tv), m0.add(tu).add(tv), 0.012F, 0.95F, 0.8F, 1F, al); line(ps, vc, cam, m0.add(tu).subtract(tv), m0.subtract(tu).add(tv), 0.012F, 0.95F, 0.8F, 1F, al); }
-                case 2 -> { line(ps, vc, cam, m0.subtract(tu), m0.add(tv), 0.012F, 0.95F, 0.8F, 1F, al); line(ps, vc, cam, m0.add(tv), m0.add(tu), 0.012F, 0.95F, 0.8F, 1F, al); }
-                default -> line(ps, vc, cam, m0.subtract(tv), m0.add(tv), 0.02F, 0.95F, 0.8F, 1F, al);
-            }
-        }
-        // 光の粒が、中心から放射の糸を伝って外へ走る
-        for (int s = 0; s < spokes; s++) {
-            for (int b = 0; b < 2; b++) {
-                float u = ((now * 0.045F + s * 0.137F + b * 0.5F) % 1F);
-                Vec3 q = c.lerp(pts[rings][s], u);
-                RaijuFx.spark(ps.last(), vc, q.subtract(cam), 0.07F + 0.05F * quake, (1F - u * 0.6F) * open);
-            }
-        }
-        // 糸の交点がまたたく
-        for (int r = 2; r <= rings; r += 2) {
-            for (int s = 0; s < spokes; s++) {
-                float tw = 0.5F + 0.5F * Mth.sin(now * 0.4F + r * 1.7F + s * 0.9F);
-                if (tw > 0.75F) RaijuFx.spark(ps.last(), vc, pts[r][s].add(0, 0.02, 0).subtract(cam), 0.05F, tw * open * 0.8F);
-            }
-        }
-        // 巣の外縁から立ちのぼる魂の糸
-        for (int s = 0; s < spokes; s++) {
-            Vec3 b0 = pts[rings][s];
-            float h = (1.4F + 0.9F * Mth.sin(now * 0.15F + s * 1.1F) + quake * 1.5F) * open;
-            float al = (0.35F + 0.25F * Mth.sin(now * 0.3F + s)) * open;
-            RaijuFx.bolt(ps.last(), vc, b0.subtract(cam), b0.add(0, h, 0).subtract(cam), (long) s * 7 + (long) (now * 0.2F), 0.015F, 4, 0.06F, 0.8F, 0.55F, 1F, al);
-            RaijuFx.spark(ps.last(), vc, b0.add(0, h, 0).subtract(cam), 0.05F, al);
-        }
-        // 中心の紋: 回る六芒星と光
-        ps.pushPose();
-        ps.translate(c.x - cam.x, c.y + 0.01 - cam.y, c.z - cam.z);
-        ps.mulPose(com.mojang.math.Axis.YP.rotation(-now * 0.03F));
-        float rs = R * 0.3F;
-        Vec3[] hx = new Vec3[6];
-        for (int k = 0; k < 6; k++) hx[k] = new Vec3(Mth.cos(k * Mth.TWO_PI / 6) * rs, 0, Mth.sin(k * Mth.TWO_PI / 6) * rs);
-        for (int k = 0; k < 6; k++) {
-            RaijuFx.bolt(ps.last(), vc, hx[k], hx[(k + 2) % 6], 0, 0.02F, 1, 0F, 0.9F, 0.6F, 1F, 0.7F * open);
-        }
-        RaijuFx.ring(ps.last(), vc, rs * 1.05F, 0.03F, 0F, 0.9F, 0.6F, 1F, 0.7F * open, 32);
-        RaijuFx.spark(ps.last(), vc, new Vec3(0, 0.1, 0), 0.25F + 0.1F * Mth.sin(now * 0.2F) + quake * 0.3F, 0.9F * open);
-        ps.popPose();
-        // 脈打つ波（1秒ごと）と、反撃した時の大きな波
-        ps.pushPose();
-        ps.translate(c.x - cam.x, c.y + 0.02 - cam.y, c.z - cam.z);
-        float pu = (now % 20F) / 20F;
-        RaijuFx.ring(ps.last(), vc, R * pu, 0.12F * (1F - pu), 0F, 0.6F, 0.3F, 1F, 0.5F * (1F - pu) * open, 40);
-        if (quake > 0) RaijuFx.ring(ps.last(), vc, R * (1.3F - quake), 0.25F * quake, 0F, 0.85F, 0.5F, 1F, quake * open, 40);
-        // 張った瞬間の衝撃
-        if (t < 10) {
-            float u = t / 10F;
-            RaijuFx.ring(ps.last(), vc, R * 0.2F + (float) MeishiTechs.KUMOJIN_R * 1.6F * ease(u), 0.4F * (1F - u), 0F, 0.85F, 0.55F, 1F, 1F - u, 48);
-            RaijuFx.spark(ps.last(), vc, new Vec3(0, 0.5, 0), 1.2F * (1F - u), 1F - u);
-        }
-        ps.popPose();
-    }
-
-    /**
-     * 糸 a〜b から立ちのぼる黒いオーラ: 糸に沿って、上へ薄れる黒い炎の帯。
-     * 2つに分けて高さをゆらし、炎のように揺らめかせる。
-     */
-    private static void aura(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float now, int seed, float open, float quake) {
-        int n = 2;
-        for (int k = 0; k < n; k++) {
-            Vec3 p0 = a.lerp(b, k / (float) n), p1 = a.lerp(b, (k + 1) / (float) n);
-            float h0 = auraH(now, seed * 3 + k, quake), h1 = auraH(now, seed * 3 + k + 1, quake);
-            float base = 0.5F * open;
-            // 外側の薄い大きな揺らぎ
-            grad(m, vc, cam, p0, p1, h0 * 1.6F, h1 * 1.6F, 0.02F, 0.0F, 0.04F, base * 0.45F);
-            // 芯の濃い揺らぎ
-            grad(m, vc, cam, p0, p1, h0, h1, 0.01F, 0.0F, 0.02F, base);
-        }
-    }
-
-    private static float auraH(float now, int seed, float quake) {
-        float a = Mth.sin(now * 0.21F + seed * 1.37F) * 0.5F + 0.5F;
-        float b = Mth.sin(now * 0.47F + seed * 0.71F) * 0.5F + 0.5F;
-        return 0.1F + 0.18F * a * b + 0.12F * a + quake * 0.22F;
-    }
-
-    /** 下が濃く、上へ透けていく帯（両面） */
-    private static void grad(Matrix4f m, VertexConsumer vc, Vec3 cam, Vec3 p0, Vec3 p1, float h0, float h1,
-                             float r, float g, float b, float al) {
-        float x0 = (float) (p0.x - cam.x), y0 = (float) (p0.y - cam.y), z0 = (float) (p0.z - cam.z);
-        float x1 = (float) (p1.x - cam.x), y1 = (float) (p1.y - cam.y), z1 = (float) (p1.z - cam.z);
-        vc.vertex(m, x0, y0, z0).color(r, g, b, al).endVertex();
-        vc.vertex(m, x1, y1, z1).color(r, g, b, al).endVertex();
-        vc.vertex(m, x1, y1 + h1, z1).color(r, g, b, 0F).endVertex();
-        vc.vertex(m, x0, y0 + h0, z0).color(r, g, b, 0F).endVertex();
-        vc.vertex(m, x0, y0 + h0, z0).color(r, g, b, 0F).endVertex();
-        vc.vertex(m, x1, y1 + h1, z1).color(r, g, b, 0F).endVertex();
-        vc.vertex(m, x1, y1, z1).color(r, g, b, al).endVertex();
-        vc.vertex(m, x0, y0, z0).color(r, g, b, al).endVertex();
-    }
-
     // ---------------------------------------------------------- 月の輪の斬撃
 
     private static void moon(PoseStack ps, VertexConsumer vc, Vec3 cam, Moon m, float now, boolean dark) {
@@ -622,61 +536,41 @@ public final class MeishiFx {
 
     // ---------------------------------------------------------- 蜘蛛陣
 
-    private static void web(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 center, Web w, float now, boolean dark) {
-        float t = now - w.start;
-        float open = ease(t / 8F) * Mth.clamp((w.end + 8 - now) / 8F, 0F, 1F);
+    /** 巣の開き具合 0〜1（張る・消える・身を隠している間は閉じる） */
+    private static float opened(Web w, float now) {
+        float open = ease((now - w.start) / 8F) * Mth.clamp((w.end + 8 - now) / 8F, 0F, 1F);
         if (w.hiddenAt >= 0) open *= 1F - ease((now - w.hiddenAt) / 6F);
         else if (w.shownAt >= 0) open *= ease((now - w.shownAt) / 8F);
+        return open;
+    }
+
+    /** SilkWeb の受け取り口。at = 巣の真ん中（カメラから） */
+    public static SilkWeb.Out silk(PoseStack ps, VertexConsumer vc, Vec3 at) {
+        Matrix4f m = ps.last().pose();
+        return (x, y, z, r, g, b, a) -> vc.vertex(m, (float) (at.x + x), (float) (at.y + y), (float) (at.z + z)).color(r, g, b, a).endVertex();
+    }
+
+    /** 足もとの巣: 薄い紫の糸と、透ける膜。1 秒ごとに淡い波が外へ伝わり、反撃した瞬間だけ震えて明るくなる */
+    private static void webFloor(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 center, Web w, float now) {
+        float open = opened(w, now);
         if (open <= 0.01F) return;
-        float R = (float) MeishiTechs.KUMOJIN_R * open;
-        Vec3 c = center.add(0, 0.06, 0);
-        int spokes = 12, rings = 6;
-        float rot = now * 0.004F;
-        // 振動（反撃した瞬間）の波
         float quake = 0F;
         for (float[] k : w.counters) {
             float u = now - k[3];
             if (u >= 0 && u < 6) quake = Math.max(quake, 1F - u / 6F);
         }
-        float[] col = dark ? new float[] {0.03F, 0.0F, 0.05F} : new float[] {0.6F, 0.25F, 0.95F};
-        float al = (dark ? 0.85F : 0.4F + 0.35F * quake) * open;
-        float wd = dark ? 0.03F : 0.012F;
-        Vec3[][] pts = new Vec3[rings + 1][spokes];
-        for (int s = 0; s < spokes; s++) {
-            float a = rot + s * Mth.TWO_PI / spokes;
-            for (int r = 0; r <= rings; r++) {
-                float rad = R * r / rings;
-                pts[r][s] = c.add(Mth.cos(a) * rad, 0, Mth.sin(a) * rad);
-            }
-            line(ps, vc, cam, c, pts[rings][s], wd, col[0], col[1], col[2], al);
-        }
-        // 輪の糸は、放射の糸の間で少したるむ
-        for (int r = 1; r <= rings; r++) {
-            for (int s = 0; s < spokes; s++) {
-                Vec3 a = pts[r][s], b = pts[r][(s + 1) % spokes];
-                Vec3 mid = a.add(b).scale(0.5);
-                mid = c.add(mid.subtract(c).scale(0.9));
-                float wobble = quake * 0.06F * Mth.sin(now * 2F + r + s);
-                mid = mid.add(0, wobble, 0);
-                line(ps, vc, cam, a, mid, wd * 0.8F, col[0], col[1], col[2], al);
-                line(ps, vc, cam, mid, b, wd * 0.8F, col[0], col[1], col[2], al);
-            }
-        }
-        // 外の二重の輪と、ゆっくり回る刻み
-        ps.pushPose();
-        ps.translate(c.x - cam.x, c.y - cam.y, c.z - cam.z);
-        RaijuFx.ring(ps.last(), vc, R * 1.04F, dark ? 0.06F : 0.03F, 0F, col[0], col[1], col[2], al);
-        RaijuFx.ring(ps.last(), vc, R * 1.12F, dark ? 0.025F : 0.015F, 0F, col[0], col[1], col[2], al * 0.8F);
-        if (quake > 0 && !dark) RaijuFx.ring(ps.last(), vc, R * (1.05F - quake * 0.9F), 0.08F * quake, 0F, 0.7F, 0.3F, 1F, quake * 0.7F);
-        ps.popPose();
-        for (int k = 0; k < 24; k++) {
-            float a = -rot * 2 + k * Mth.TWO_PI / 24;
-            float l = k % 3 == 0 ? 0.18F : 0.08F;
-            Vec3 p0 = c.add(Mth.cos(a) * R * 1.04, 0, Mth.sin(a) * R * 1.04);
-            Vec3 p1 = c.add(Mth.cos(a) * (R * 1.12 + l), 0, Mth.sin(a) * (R * 1.12 + l));
-            line(ps, vc, cam, p0, p1, wd * 0.7F, col[0], col[1], col[2], al);
-        }
-        webExtras(ps, vc, cam, c, w, R, now, open, quake, pts, dark);
+        float R = (float) MeishiTechs.KUMOJIN_R * open, t = now - w.start;
+        SilkWeb.Out out = silk(ps, vc, center.add(0, 0.06, 0).subtract(cam));
+        SilkWeb.draw(R, now * 0.003, 16, 8, 11, (now % 24F) / 24F * 1.2F, 0.45, quake, now, open, false, out);
+        if (quake > 0) SilkWeb.ripple(R * (1.1 - 0.9 * quake), 0.9, 0.38 * quake * open, out);
+        if (t < 12) SilkWeb.ripple(R * 1.15 * ease(t / 12F), 1.2, 0.45 * (1 - t / 12F), out);
+    }
+
+    private static void web(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 center, Web w, float now, boolean dark) {
+        float open = opened(w, now);
+        if (open <= 0.01F) return;
+        float R = (float) MeishiTechs.KUMOJIN_R * open;
+        Vec3 c = center.add(0, 0.06, 0);
         // 振動の主へ、巣から冥蜘蛛の脚が伸びて貫く
         for (float[] k : w.counters) {
             float u = now - k[3];

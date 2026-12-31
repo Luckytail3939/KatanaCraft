@@ -97,6 +97,8 @@ public class KatanaJeiPlugin implements IModPlugin {
         l.add(new ProcessCategory.Process("samegawa", List.of(st(ModItems.STINGRAY_SPAWN_EGG.get())), st(ModItems.SAMEGAWA.get())));
         l.add(new ProcessCategory.Process("raiju_core", List.of(st(ModItems.RAIJU_SPAWN_EGG.get())), st(ModItems.RAIJU_CORE.get())));
         l.add(new ProcessCategory.Process("magnetite_shard", List.of(st(ModItems.RAIJU_SPAWN_EGG.get())), st(ModItems.MAGNETITE_SHARD.get())));
+        for (net.minecraft.world.item.Item it : new net.minecraft.world.item.Item[] {ModItems.HYDRA_SCALE.get(), ModItems.HYDRA_FANG.get(), ModItems.HYDRA_VENOM_SAC.get()})
+            l.add(new ProcessCategory.Process("hydra_chest", List.of(st(ModItems.HYDRA_SPAWN_EGG.get()), st(Items.CHEST)), st(it)));
         l.add(new ProcessCategory.Process("meishi_silk", List.of(st(Items.CAVE_SPIDER_SPAWN_EGG)), st(ModItems.MEISHI_SILK.get())));
         return l;
     }
@@ -110,6 +112,9 @@ public class KatanaJeiPlugin implements IModPlugin {
                 ModItems.BLADE_TOGI.get(), ModItems.TSUBA.get(), ModItems.TSUKA.get(), ModItems.SAYA.get()));
         l.add(shapeless("katana_shiden", st(ModItems.SHIDEN.get()),
                 ModItems.BLADE_TOGI.get(), ModItems.TSUBA.get(), ModItems.TSUKA.get(), ModItems.SAYA.get()));
+        l.add(shapeless("katana_kusarihebi", st(ModItems.KUSARIHEBI.get()),
+                ModItems.BLADE_TOGI.get(), ModItems.TSUBA.get(), ModItems.TSUKA.get(), ModItems.SAYA.get(),
+                ModItems.HYDRA_SCALE.get(), ModItems.HYDRA_VENOM_SAC.get(), Items.CHAIN));
         l.add(shapeless("katana_meishi", st(ModItems.MEISHI.get()),
                 ModItems.BLADE_TOGI.get(), ModItems.TSUBA.get(), ModItems.TSUKA.get(), ModItems.SAYA.get()));
         return l;

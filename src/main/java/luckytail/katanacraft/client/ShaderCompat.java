@@ -31,6 +31,7 @@ import org.lwjgl.opengl.GL11;
  * そこでシェーダーパックが動いている間だけ、演出を「世界の描画が全部終わった後（画面に絵が出来上がった後）」へ回す。
  *  1. 世界の描画中は、このMODの演出を描かない（skip）。カメラの向き・投影・奥行き（地形の前後）だけ覚えておく
  *  2. 画面のUIを描く直前に、覚えておいたカメラで、同じ演出をもう一度呼び出して描く（replay）
+ *  3. 一人称の刀身の軌跡は、世界の段ではなく手と一緒に描くものなので、手を描いた時のカメラを覚えて最後に描く（FpTrail）
  * これでシェーダーパックの影や光の上に、演出がそのままの明るさで乗る。
  */
 @Mod.EventBusSubscriber(modid = Katanacraft.MODID, value = Dist.CLIENT)
@@ -47,6 +48,8 @@ public final class ShaderCompat {
     /** 描き直す演出のクラス（世界の描画の段ごとに呼ばれるもの） */
     private static final Class<?>[] FX = {
             luckytail.katanacraft.client.ClientSlashFx.class,
+            luckytail.katanacraft.client.arachne.ArachneFx.class,
+            luckytail.katanacraft.client.hydra.HydraClientFx.class,
             luckytail.katanacraft.client.chikurai.ChikuraiClient.class,
             luckytail.katanacraft.client.goku.GokuClient.class,
             luckytail.katanacraft.client.jinrai.JinraiClient.class,
@@ -55,7 +58,13 @@ public final class ShaderCompat {
             luckytail.katanacraft.client.raiei.RaieiClient.class,
             luckytail.katanacraft.client.ult.UltRenderer.class,
             luckytail.katanacraft.client.shinkoku.ShinkokuClient.class,
-            luckytail.katanacraft.client.shinkoku.ShinkokuFx.class};
+            luckytail.katanacraft.client.shinkoku.ShinkokuFx.class,
+            luckytail.katanacraft.client.magatsu.MagatsuClient.class,
+            luckytail.katanacraft.client.meishi.YomigaeriClient.class,
+            luckytail.katanacraft.client.meishi.TamaguiClient.class,
+            luckytail.katanacraft.client.mizuchi.WatatsumiClient.class,
+            luckytail.katanacraft.client.mizuchi.MizuchiClient.class,
+            luckytail.katanacraft.client.meikai.MeikaiMoon.class};
 
     /** 描き直す段（本来の順番どおり） */
     private static final RenderLevelStageEvent.Stage[] STAGES = {
@@ -218,6 +227,8 @@ public final class ShaderCompat {
                 ps.last().normal().set(normal);
                 bus().post(new Replay(st, levelRenderer, ps, new Matrix4f(proj), renderTick, partial, camera, frustum));
             }
+            mc.renderBuffers().bufferSource().endBatch();
+            luckytail.katanacraft.client.fp.FpViewmodel.replayTrail(depthOk);   // 一人称の刀身の軌跡（手と同じく、一番最後）
         } catch (Throwable t) {
             Katanacraft.LOGGER.warn("[KatanaCraft] shader replay failed: {}", t.toString());
         } finally {

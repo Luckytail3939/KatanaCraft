@@ -22,4 +22,13 @@ public final class ModFeatures {
     /** 冥界第一層の水（浮かぶ貯水池・浮き岩の滝・縁の滝） */
     public static final RegistryObject<Feature<NoneFeatureConfiguration>> MEIKAI_WATERS = FEATURES.register("meikai_waters",
             () -> new MeikaiWatersFeature(NoneFeatureConfiguration.CODEC));
+    /** 冥界第二層（冥海）の小皿の水と滝 */
+    public static final RegistryObject<Feature<NoneFeatureConfiguration>> MEIKAI_SEA_WATERS = FEATURES.register("meikai_sea_waters",
+            () -> new luckytail.katanacraft.meikai.sea.MeikaiSeaWatersFeature(NoneFeatureConfiguration.CODEC));
+    /** 冥界第一層の雲海（雲のブロック） */
+    public static final RegistryObject<Feature<NoneFeatureConfiguration>> MEIKAI_CLOUDS = FEATURES.register("meikai_clouds",
+            () -> new MeikaiClouds.CloudFeature(NoneFeatureConfiguration.CODEC));
+    /** 冥界第二層の上空の雲（雲のブロック） */
+    public static final RegistryObject<Feature<NoneFeatureConfiguration>> MEIKAI_SEA_CLOUDS = FEATURES.register("meikai_sea_clouds",
+            () -> new MeikaiClouds.SeaSkyFeature(NoneFeatureConfiguration.CODEC));
 }

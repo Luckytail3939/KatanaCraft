@@ -154,7 +154,8 @@ public final class UltimateManager {
     }
 
     public static boolean isBusy(Entity e) {
-        return isFrozen(e) || isCasting(e) || GokuManager.isActive(e) || RaieiManager.isActive(e) || ShinkokuManager.isActive(e);
+        return isFrozen(e) || isCasting(e) || GokuManager.isActive(e) || RaieiManager.isActive(e) || ShinkokuManager.isActive(e) || MizuchiManager.casting(e)
+                || WatatsumiManager.isActive(e);
     }
 
     // ------------------------------------------------------------------ 発動

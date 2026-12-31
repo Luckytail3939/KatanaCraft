@@ -39,6 +39,12 @@ public final class ModSounds {
     /** 神刻断ちの大爆発の後の耳鳴り（キーン） */
     public static final RegistryObject<SoundEvent> STUN_RING = register("ult.stun_ring");
 
+    /** 禍津大蜘蛛の終わり: 時が止まるような低い「ブーン」（約 0.5 秒で一番大きくなり、3 秒かけて消える） */
+    public static final RegistryObject<SoundEvent> MAGATSU_TIME_STOP = register("magatsu.time_stop");
+    /** 禍津大蜘蛛の終わり: カメラが呑まれる前の、途切れ途切れの雑音 / 噛み砕かれて通信が途切れる音（tools/magatsu/camera_sound.py で作る） */
+    public static final RegistryObject<SoundEvent> MAGATSU_SIGNAL_NOISE = register("magatsu.signal_noise");
+    public static final RegistryObject<SoundEvent> MAGATSU_CAMERA_BREAK = register("magatsu.camera_break");
+
     /** 紫電・迅雷降臨の発動（パンチ寸止め） */
     public static final RegistryObject<SoundEvent> JINRAI_START = register("jinrai.start");
     /** 紫電・迅雷降臨の終わり（スローモーション終了） */
@@ -63,6 +69,21 @@ public final class ModSounds {
     public static final RegistryObject<SoundEvent> HYDRA_GEYSER = register("hydra.geyser");
     public static final RegistryObject<SoundEvent> HYDRA_HEAD_CUT = register("hydra.head_cut");
     public static final RegistryObject<SoundEvent> HYDRA_DEATH = register("hydra.death");
+
+    /** 奥義「水蛟ノ匣」の水の音: 顕現のムービー全体（7.1 秒）/ 防いだ / 弾いた（tools/kusari/mizuchi_sound.py で作る） */
+    public static final RegistryObject<SoundEvent> MIZUCHI_CAST = register("mizuchi.cast");
+    public static final RegistryObject<SoundEvent> MIZUCHI_GUARD = register("mizuchi.guard");
+    public static final RegistryObject<SoundEvent> MIZUCHI_PARRY = register("mizuchi.parry");
+    /** 「水蛟ノ牙」: 溜め（1.6 秒）/ 放つ */
+    public static final RegistryObject<SoundEvent> MIZUCHI_FANG_CHARGE = register("mizuchi.fang_charge");
+    public static final RegistryObject<SoundEvent> MIZUCHI_FANG_FIRE = register("mizuchi.fang_fire");
+    /** 「水蛟ノ息吹」: 水を取り込む（1.3 秒）/ 蒸気が噴き出す / 続いている間の「シュッ」 */
+    public static final RegistryObject<SoundEvent> MIZUCHI_BREATH_IN = register("mizuchi.breath_in");
+    public static final RegistryObject<SoundEvent> MIZUCHI_STEAM = register("mizuchi.steam");
+    public static final RegistryObject<SoundEvent> MIZUCHI_PUFF = register("mizuchi.puff");
+    /** 神格「海神穿ち」: 水が集まって回転が上がる（4.5 秒。90 tick で放つ）/ 渦と蛇の咆哮（tools/kusari/watatsumi_sound.py） */
+    public static final RegistryObject<SoundEvent> WATATSUMI_CHARGE = register("watatsumi.charge");
+    public static final RegistryObject<SoundEvent> WATATSUMI_ROAR = register("watatsumi.roar");
 
     private static RegistryObject<SoundEvent> register(String name) {
         return SOUNDS.register(name, () -> SoundEvent.createVariableRangeEvent(ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, name)));

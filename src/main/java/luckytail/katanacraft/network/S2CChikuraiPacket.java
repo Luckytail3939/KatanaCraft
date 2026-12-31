@@ -10,6 +10,8 @@ import java.util.function.Supplier;
 /** 紫電・蓄雷／雷鏡のシールドの表示 */
 public class S2CChikuraiPacket {
     public static final int CLOSE = 0, OPEN = 1, DISCHARGE = 2, COUNTER = 3;
+    /** 蓄雷を始めた（体の動きを付ける） */
+    public static final int START = 4;
     /** どの技のシールドか（蓄雷 = 紫 / 雷鏡 = 銀） */
     public static final int KIND_CHIKURAI = 0, KIND_RAIKYO = 1;
 

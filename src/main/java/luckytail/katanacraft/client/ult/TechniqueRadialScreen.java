@@ -34,7 +34,7 @@ import java.util.List;
  * 技の円のキーを押している間、画面が少し暗くなり、真ん中に円が出る。装備している技が円の周りに並び、
  * マウスをその技の方へ動かすと選ばれる（その間、視点は動かない）。キーを離すと決まる。クリックでも決まる。
  * 画面（Screen）を開かずに HUD に重ねて描くので、円が出ている間も歩く・走る・跳ぶはそのまま効く。
- * 円の上には、いま溜まっている八芒星の数を出す。発動はいつも通り、シフトで溜めて右クリック。
+ * 円の上には、奥義を放つまでに使う星のゲージ（ほかの技で使った星の数）を出す。いま溜まっている星は、円の真ん中に「持っている数 / 使う数」で出す。発動はいつも通り、シフトで溜めて右クリック。
  */
 @Mod.EventBusSubscriber(modid = Katanacraft.MODID, value = Dist.CLIENT)
 public final class TechniqueRadialScreen {
@@ -210,28 +210,89 @@ public final class TechniqueRadialScreen {
         // クールタイムの残り（アイコンを全部描いてから）
         for (int i = 0; i < n; i++) {
             long cd = ClientKatanaState.ougiRemaining(slots.get(i));
-            if (cd <= 0) continue;
+            int left = ClientKatanaState.ougiSpendLeft(slots.get(i));
+            if (cd <= 0 && left <= 0) continue;
             float a = -Mth.HALF_PI + i * seg;
             float size = (i == hover ? 30F : 24F) * sc;
             float ix = cx + Mth.cos(a) * R_ICON * sc, iy = cy + Mth.sin(a) * R_ICON * sc;
-            g.drawCenteredString(mc.font, luckytail.katanacraft.combat.OugiCooldown.format(cd), (int) ix, (int) iy + (int) (size / 2) - 2, 0xFFFF8080);
+            // 奥義がまだ放てない: クールタイム（赤）、それが済んでいれば、あと使う星の数（金）
+            if (cd > 0) g.drawCenteredString(mc.font, luckytail.katanacraft.combat.OugiCooldown.format(cd), (int) ix, (int) iy + (int) (size / 2) - 2, 0xFFFF8080);
+            else g.drawCenteredString(mc.font, "★" + left, (int) ix, (int) iy + (int) (size / 2) - 2, 0xFFFFD060);
         }
         KatanaTechnique cur = slots.get(hover);
         g.drawCenteredString(mc.font, Component.translatable("technique.katanacraft." + cur.id), (int) cx, (int) cy - 9,
                 ClientKatanaState.techReady(cur) ? 0xFFF0C8FF : 0xFF9A8AA8);
         if (cur.starCost > 0) {
-            g.drawCenteredString(mc.font, Component.translatable("gui.katanacraft.technique_wheel.cost", cur.starCost), (int) cx, (int) cy + 3, 0xFFFFE080);
+            g.drawCenteredString(mc.font, Component.literal("★ " + ClientKatanaState.ultStars + " / " + cur.starCost), (int) cx, (int) cy + 3,
+                    ClientKatanaState.ultStars >= cur.starCost ? 0xFFFFE080 : 0xFFFF8080);
         }
-        // 円の上: いま溜まっている八芒星の数
-        drawStarCount(g, mc, cx, cy - R_OUT * sc - 18F, 1F, op);
+        // 円の上: 奥義を放つまでに使う星のゲージ（条件のある奥義が無ければ、いま溜まっている八芒星の数）
+        KatanaTechnique ougi = gaugeOugi(mc, cur);
+        if (ougi != null) drawSpentGauge(g, mc, ougi, cur, cx, cy - R_OUT * sc - 27F, t, op);
+        else drawStarCount(g, mc, cx, cy - R_OUT * sc - 18F, 1F, op);
         g.drawCenteredString(mc.font, Component.translatable("gui.katanacraft.technique_wheel.hint"), (int) cx, (int) (cy + R_OUT * sc + 14), 0xFFB0A0C0);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
     }
 
+    /** ゲージに出す奥義: 選んでいる技が奥義ならそれ、違えば装備している最初の奥義。使う星の条件が無ければ null */
+    @javax.annotation.Nullable
+    private static KatanaTechnique gaugeOugi(Minecraft mc, KatanaTechnique cur) {
+        net.minecraft.world.item.ItemStack st = mc.player.getMainHandItem();
+        if (cur.isOugi()) return KatanaSoul.ougiNeed(st, cur) > 0 ? cur : null;
+        for (KatanaTechnique t : slots) if (t.isOugi() && KatanaSoul.ougiNeed(st, t) > 0) return t;
+        return null;
+    }
+
+    /**
+     * 奥義のゲージ: ほかの技で使った星の数だけ、左から 1 目盛りずつ灯る。
+     * 星を使う技を選んでいる時は、その技を放つと増える分がゆっくり点滅する。全部灯ると、奥義を放てる。
+     */
+    private static void drawSpentGauge(GuiGraphics g, Minecraft mc, KatanaTechnique ougi, KatanaTechnique cur, float cx, float y, float t, float alpha) {
+        net.minecraft.world.item.ItemStack st = mc.player.getMainHandItem();
+        int need = KatanaSoul.ougiNeed(st, ougi), used = Math.min(need, KatanaSoul.spent(st));
+        int more = cur.isOugi() ? 0 : Math.min(need - used, cur.starCost);
+        boolean full = used >= need;
+        float al = Mth.clamp(alpha, 0F, 1F);
+        int a = Math.max(4, (int) (al * 255)) << 24;
+        // 目盛りの幅は、全体がおよそ 144 になるように
+        int gap = need <= 36 ? 1 : 0, cell = Math.max(1, Math.min(18, (144 - gap * (need - 1)) / need)), w = need * cell + (need - 1) * gap;
+        Component left = Component.translatable("gui.katanacraft.ougi_spend"), right = full ? Component.translatable("gui.katanacraft.ougi_spend.full")
+                : Component.literal(used + " / " + need);
+        int box = Math.max(w, mc.font.width(left) + mc.font.width(right) + 8);
+        g.pose().pushPose();
+        g.pose().translate(Math.round(cx), Math.round(y), 0);
+        int x = -box / 2;
+        g.fill(x - 4, -3, x + box + 4, 19, (int) (al * 0x90) << 24);
+        g.drawString(mc.font, left, x, 0, a | 0xE8D8FF, true);
+        g.drawString(mc.font, right, x + box - mc.font.width(right), 0, a | (full ? 0xFFE680 : 0xFFFFFF), true);
+        int bx = -w / 2;
+        g.fill(bx - 1, 10, bx + w + 1, 17, a | 0x140C1C);
+        float pulse = 0.5F + 0.5F * Mth.sin(t * 0.3F);
+        for (int i = 0; i < need; i++) {
+            int x0 = bx + i * (cell + gap);
+            int base = 0x3A2E48, top = 0x4A3E58;
+            if (i < used) {
+                base = full ? mix(0xF2B830, 0xFFE680, pulse) : 0xE0A828;
+                top = full ? 0xFFFFFF : 0xFFE680;
+            } else if (i < used + more) {
+                base = mix(0x4A3E58, 0xB98CFF, pulse * 0.8F);
+                top = mix(0x5A4E68, 0xD9BFFF, pulse * 0.8F);
+            }
+            g.fill(x0, 11, x0 + cell, 16, a | base);
+            g.fill(x0, 11, x0 + cell, 12, a | top);
+        }
+        g.pose().popPose();
+    }
+
+    private static int mix(int c0, int c1, float f) {
+        int r = (int) Mth.lerp(f, c0 >> 16 & 255, c1 >> 16 & 255), gr = (int) Mth.lerp(f, c0 >> 8 & 255, c1 >> 8 & 255), b = (int) Mth.lerp(f, c0 & 255, c1 & 255);
+        return r << 16 | gr << 8 | b;
+    }
+
     /**
      * いま溜まっている八芒星の数（★ を 8 つ並べ、灯っている分を光らせて、横に「n / 8」）。
-     * 魔法陣の下（シフトで選ぶ時）と、技の円の上で使う。
+     * 魔法陣の下（シフトで選ぶ時）と、技の円の上（ゲージを出す奥義が無い時）で使う。
      */
     public static void drawStarCount(GuiGraphics g, Minecraft mc, float cx, float y, float scale, float alpha) {
         int stars = ClientKatanaState.ultStars, max = KatanaSoul.MAX_STARS;

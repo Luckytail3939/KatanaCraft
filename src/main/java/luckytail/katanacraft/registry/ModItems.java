@@ -49,6 +49,20 @@ public class ModItems {
     public static final RegistryObject<Item> MEISHI_TAMAHAGANE = ITEMS.register("meishi_tamahagane",
             () -> new SteelItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.meishi_tamahagane", false));
 
+    /** 鎖蛇（蛇腹刀）: ヒュドラの素材で組んだ刀。固有技で、斬りながら 5m の鞭に変形する */
+    public static final RegistryObject<Item> KUSARIHEBI = ITEMS.register("kusarihebi",
+            () -> new luckytail.katanacraft.item.KusarihebiItem(Tiers.DIAMOND, 4, -2.2F, new Item.Properties().rarity(Rarity.RARE)));
+    /** ヒュドラの素材: 鱗・牙・毒袋（倒すと近くに出る宝箱から） */
+    public static final RegistryObject<Item> HYDRA_SCALE = ITEMS.register("hydra_scale",
+            () -> new TooltipItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.hydra_scale"));
+    public static final RegistryObject<Item> HYDRA_FANG = ITEMS.register("hydra_fang",
+            () -> new TooltipItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.hydra_fang"));
+    public static final RegistryObject<Item> HYDRA_VENOM_SAC = ITEMS.register("hydra_venom_sac",
+            () -> new TooltipItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.hydra_venom_sac"));
+    /** 蛇牙の玉鋼 */
+    public static final RegistryObject<Item> KUSARI_TAMAHAGANE = ITEMS.register("kusari_tamahagane",
+            () -> new SteelItem(new Item.Properties().rarity(Rarity.RARE), "tooltip.katanacraft.kusari_tamahagane", false));
+
     // ---- 鍛冶 ----
     /** 鍛冶槌: 鍛冶場のブロックを右クリックすると鍛冶の画面が開く */
     public static final RegistryObject<Item> FORGE_HAMMER = ITEMS.register("forge_hammer",
@@ -137,6 +151,10 @@ public class ModItems {
 
     public static final RegistryObject<Item> HYDRA_SPAWN_EGG = ITEMS.register("hydra_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.HYDRA, 0x1C2B5E, 0xB46EFF, new Item.Properties()));
+
+    /** 冥界の渡し守 カロン */
+    public static final RegistryObject<Item> CHARON_SPAWN_EGG = ITEMS.register("charon_spawn_egg",
+            () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.CHARON, 0x1B2030, 0x6FE0E8, new Item.Properties()));
 
     public static final RegistryObject<Item> HRAESVELGR_SPAWN_EGG = ITEMS.register("hraesvelgr_spawn_egg",
             () -> new net.minecraftforge.common.ForgeSpawnEggItem(ModEntities.HRAESVELGR, 0x3B2F25, 0xC8A050, new Item.Properties()));

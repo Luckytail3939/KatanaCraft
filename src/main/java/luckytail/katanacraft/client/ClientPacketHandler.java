@@ -31,6 +31,7 @@ public final class ClientPacketHandler {
             KatanaAnimationHooks.onAction(player, action); // 先に再生（抜刀中かどうかを見るため）
             ClientDrawState.onAction(player, action);
             ClientSlashFx.onAction(player, action);
+            luckytail.katanacraft.client.kusari.KusariClient.onAction(player, action);
             if (player == mc.player && action == KatanaAction.DASH_STORM) {
                 ClientPoseControl.startDashCrouch();
             }

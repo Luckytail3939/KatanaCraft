@@ -146,6 +146,15 @@ public final class RaieiManager {
             p.moveTo(pos.x, pos.y, pos.z, (float) (Math.atan2(-f.x, f.z) * 180 / Math.PI), 0F);
             p.setDeltaMovement(Vec3.ZERO);
             p.fallDistance = 0F;
+            // 位置を確定させないと、技の後に発動した場所へ戻されてしまう（GokuManager と同じ）
+            p.connection.resetPosition();
+            sl.getChunkSource().move(p);
+        }
+        if (t == plan.landEnd + 1) {
+            // 降り立った場所を、演出のカメラのうちにクライアントとも合わせておく
+            Vec3 at = plan.playerPos(plan.landEnd);
+            p.connection.teleport(at.x, at.y, at.z, p.getYRot(), 0F);
+            p.connection.resetPosition();
         }
         // 敵はロックオンした場所に縛られる
         if (e.isAlive() && t <= plan.burst) {

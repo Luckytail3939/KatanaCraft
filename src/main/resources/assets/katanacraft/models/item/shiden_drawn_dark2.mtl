@@ -1,0 +1,8 @@
+newmtl blade
+Kd 1.0 1.0 1.0
+Ka 0.8 0.8 0.8
+map_Kd katanacraft:item/shiden_sword_dark2
+
+newmtl rest
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/shiden_sword_obj

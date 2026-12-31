@@ -1,0 +1,65 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.5,
+  "downfall": 0.6,
+  "effects": {
+    "fog_color": 1185051,
+    "sky_color": 1185051,
+    "water_color": 2042940,
+    "water_fog_color": 395794,
+    "grass_color": 4086344,
+    "foliage_color": 3822660,
+    "mood_sound": {
+      "sound": "minecraft:ambient.underwater.loop.additions.rare",
+      "tick_delay": 6000,
+      "block_search_extent": 8,
+      "offset": 2.0
+    },
+    "particle": {
+      "options": {
+        "type": "minecraft:ash"
+      },
+      "probability": 0.003
+    },
+    "ambient_sound": "minecraft:ambient.soul_sand_valley.loop",
+    "additions_sound": {
+      "sound": "minecraft:ambient.underwater.loop.additions",
+      "tick_chance": 0.006
+    },
+    "music": {
+      "sound": "minecraft:music.overworld.deep_dark",
+      "min_delay": 12000,
+      "max_delay": 24000,
+      "replace_current_music": false
+    }
+  },
+  "carvers": {},
+  "features": [
+    [],
+    [
+      "katanacraft:meikai_sea_clouds"
+    ],
+    [],
+    [],
+    [
+      "katanacraft:meikai_sea_waters"
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ],
+  "spawners": {
+    "monster": [],
+    "creature": [],
+    "ambient": [],
+    "water_creature": [],
+    "underground_water_creature": [],
+    "water_ambient": [],
+    "misc": [],
+    "axolotls": []
+  },
+  "spawn_costs": {}
+}

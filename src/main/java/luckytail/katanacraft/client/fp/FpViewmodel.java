@@ -55,6 +55,9 @@ public final class FpViewmodel implements GeoAnimatable {
 
     public static boolean enabled = true;
 
+    /** 一人称の大太刀の、握りから切っ先まで（ブロック。軌跡の長さ） */
+    private static final float ODACHI_TIP = 3.08F;
+
     private static final List<String> CLIPS = List.of("iai", "light_1_drawn", "light_2", "light_3", "light_3c", "heavy", "heavy_drawn",
             "flurry", "flurry_drawn", "dash", "dash_drawn", "guard", "parry", "guard_hit", "guard_break",
             "idle_drawn", "idle_2", "idle_h", "rest_1", "rest_2", "rest_h", "rest_g", "low", "ready",
@@ -77,6 +80,8 @@ public final class FpViewmodel implements GeoAnimatable {
     private static double endAt = -1;
     /** 今の動きが始まった時刻（GeckoLib の tick） */
     private static double startAt;
+    /** 鎖蛇の鞭を持って見せている（手には柄だけを描き、鞭は KusariClient が世界の中に描く） */
+    static boolean whipView;
     /** 納刀で、血振りの後は軌跡を出さない（鞘口へ運ぶ動きは斬撃ではないので） */
     private static double trailEnd(String c) {
         return switch (c) {
@@ -188,7 +193,7 @@ public final class FpViewmodel implements GeoAnimatable {
 
     /** 刀身の軌跡を記録してよいか */
     static boolean trailAllowed() {
-        return clip == null || FpPlayer.now() - startAt <= trailEnd(clip);
+        return !whipView && (clip == null || FpPlayer.now() - startAt <= trailEnd(clip));
     }
 
     /** 自分の一人称で、この動きの斬撃をビューモデルの軌跡で見せているか（固定の弧は出さない） */
@@ -217,6 +222,11 @@ public final class FpViewmodel implements GeoAnimatable {
         // 血振り・納刀の途中（刀身がまだ鞘の外）なら、抜刀中と同じ動きにする（鞘から抜かない）
         boolean drawn = alreadyDrawn || (active() && !ENDING.contains(clip))   // 残心・血振り・下段・ガード中
                 || (active() && ENDING.contains(clip) && FpPlayer.now() - startAt < tipInSaya(clip));
+        // 鎖蛇の鞭: 振り回し・突進は、PlayerAnimator の腕（whip_*_fp）で見せる
+        if ((action == KatanaAction.FLURRY || action == KatanaAction.DASH_STORM) && luckytail.katanacraft.client.kusari.KusariClient.whip(player)) {
+            stop();
+            return false;
+        }
         switch (action) {
             case LIGHT_1 -> {
                 start(drawn ? "light_1_drawn" : "iai");
@@ -296,6 +306,11 @@ public final class FpViewmodel implements GeoAnimatable {
             if (active()) stop();
             return false;
         }
+        // 鎖蛇の鞭: 何もしていない時も、手に持って構えている。刀に戻ったら（納刀の通知は来ないので）ここで終える
+        boolean whip = luckytail.katanacraft.client.kusari.KusariClient.whip(p);
+        if (whipView && !whip && active()) stop();
+        whipView = whip;
+        if (whip && clip == null && !luckytail.katanacraft.client.kusari.KusariClient.armsBusy(p)) start("ready");
         // ガード中: 刀を水平に構える（納刀状態からでも）
         if (ClientKatanaState.guarding && (clip == null || !GUARD_SET.contains(clip))) start("guard");
         // ガードを離して何もしなければ: 血振りをして下段へ
@@ -325,10 +340,33 @@ public final class FpViewmodel implements GeoAnimatable {
         if (id == null) return;
         renderer.stack = st;
         renderer.katanaModel = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_drawn_3d");
+        if (whipView) renderer.katanaModel = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_hilt_3d");
+        // 奥義「冥糸・黄泉還り」の間は大太刀（黄泉刃で赤黒く光る間は、その版）
+        // 一人称では刀が奥を向いて長さが見えにくいので、刀身を引き延ばした専用のモデルを使う（tools/meishi_obj/odachi_fp.py）
+        float od = luckytail.katanacraft.client.meishi.YomigaeriClient.odachiState(p);
+        FpTrail.tip = FpTrail.TIP;
+        if (od > 0) {
+            // 冥糸から系譜を受け継いだ刀（紫電・打刀など）でも、宿るのは冥糸の大太刀。その刀の専用モデルがあれば、それを使う
+            String kind = od >= 1F ? "_odachi_crimson_fp_3d" : "_odachi_fp_3d";
+            ResourceLocation big = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + kind);
+            if (mc.getModelManager().getModel(big) == mc.getModelManager().getMissingModel())
+                big = ResourceLocation.fromNamespaceAndPath(luckytail.katanacraft.Katanacraft.MODID, "item/meishi" + kind);
+            if (mc.getModelManager().getModel(big) != mc.getModelManager().getMissingModel()) {
+                renderer.katanaModel = big;
+                FpTrail.tip = ODACHI_TIP;
+            }
+        }
         renderer.sayaModel = ResourceLocation.fromNamespaceAndPath(id.getNamespace(), "item/" + id.getPath() + "_sheath_3d");
         renderer.light = event.getPackedLight();
         renderer.render(event.getPoseStack(), INSTANCE, event.getMultiBufferSource(), null, null, event.getPackedLight());
-        FpTrail.render(event.getMultiBufferSource(), (float) FpPlayer.now());
+        // 影 MOD が動いている間は、ここで描くと軌跡の色がつながらず欠けるので、画面が出来上がった後に描く
+        if (luckytail.katanacraft.client.ShaderCompat.shaderPack()) FpTrail.defer((float) FpPlayer.now());
+        else FpTrail.render(event.getMultiBufferSource(), (float) FpPlayer.now());
+    }
+
+    /** 影 MOD の時: 画面が出来上がった後に、刀身の軌跡を描く（ShaderCompat から） */
+    public static void replayTrail(boolean depthOk) {
+        FpTrail.replay(depthOk);
     }
 
     // ------------------------------------------------------------------ コマンド（クライアント）

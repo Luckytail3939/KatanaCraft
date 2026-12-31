@@ -1,0 +1,32 @@
+{
+    "blend": {
+        "func": "add",
+        "srcrgb": "srcalpha",
+        "dstrgb": "1-srcalpha"
+    },
+    "vertex": "katanacraft:magatsu_fangs",
+    "fragment": "katanacraft:magatsu_fangs",
+    "attributes": [
+        "Position",
+        "UV0"
+    ],
+    "samplers": [],
+    "uniforms": [
+        {
+            "name": "T",
+            "type": "float",
+            "count": 1,
+            "values": [
+                0.0
+            ]
+        },
+        {
+            "name": "Aspect",
+            "type": "float",
+            "count": 1,
+            "values": [
+                1.0
+            ]
+        }
+    ]
+}

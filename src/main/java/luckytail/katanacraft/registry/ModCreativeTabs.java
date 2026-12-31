@@ -21,6 +21,7 @@ public class ModCreativeTabs {
                 output.accept(ModItems.SHIDEN.get());
                 output.accept(ModItems.UCHIGATANA.get());
                 output.accept(ModItems.MEISHI.get());
+                output.accept(ModItems.KUSARIHEBI.get());
                 // 鍛冶
                 output.accept(ModItems.FORGE_HAMMER.get());
                 output.accept(ModBlocks.FUIGO.get());
@@ -38,6 +39,7 @@ public class ModCreativeTabs {
                 output.accept(ModItems.ARACHNE_SPAWN_EGG.get());
                 output.accept(ModItems.HRAESVELGR_SPAWN_EGG.get());
                 output.accept(ModItems.HYDRA_SPAWN_EGG.get());
+                output.accept(ModItems.CHARON_SPAWN_EGG.get());
                 output.accept(ModBlocks.ERODED_BEDROCK.get());
                 output.accept(ModItems.STINGRAY_SPAWN_EGG.get());
                 output.accept(ModBlocks.RAIJU_ALTAR.get());
@@ -48,6 +50,10 @@ public class ModCreativeTabs {
                 output.accept(ModBlocks.MEMENTO_CRYSTAL_CLUSTER.get());
                 output.accept(ModItems.DIVINITY_SERUM.get());
                 output.accept(ModItems.MEISHI_TAMAHAGANE.get());
+                output.accept(ModItems.HYDRA_SCALE.get());
+                output.accept(ModItems.HYDRA_FANG.get());
+                output.accept(ModItems.HYDRA_VENOM_SAC.get());
+                output.accept(ModItems.KUSARI_TAMAHAGANE.get());
                 output.accept(ModItems.KAWAGANE.get());
                 output.accept(ModItems.SHINGANE.get());
                 output.accept(ModItems.KOBUSE_BILLET.get());

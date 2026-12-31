@@ -267,6 +267,16 @@ public final class GokuManager {
             p.moveTo(pos.x, pos.y, pos.z, yaw, 0F);
             p.setDeltaMovement(Vec3.ZERO);
             p.fallDistance = 0F;
+            // サーバーは毎 tick、最後に「クライアントが知らせてきた位置」へプレイヤーを戻す。
+            // 演出のカメラの間はクライアントが位置を送らないので、ここで位置を確定させないと、技の後に発動した場所へ戻されてしまう
+            p.connection.resetPosition();
+            sl.getChunkSource().move(p);        // 遠くの敵まで行っても、まわりの地形が読み込まれるように
+        }
+        if (t == plan.recallEnd + 1) {
+            // 降り立った場所を、演出のカメラのうちにクライアントとも合わせておく
+            Vec3 at = plan.playerPos(plan.recallEnd);
+            p.connection.teleport(at.x, at.y, at.z, p.getYRot(), 0F);
+            p.connection.resetPosition();
         }
 
         // 串刺しの敵を刀に付ける

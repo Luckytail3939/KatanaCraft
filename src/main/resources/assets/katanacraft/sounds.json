@@ -107,6 +107,33 @@
       }
     ]
   },
+  "magatsu.time_stop": {
+    "subtitle": "subtitles.katanacraft.magatsu.time_stop",
+    "sounds": [
+      {
+        "name": "katanacraft:magatsu/time_stop",
+        "stream": false
+      }
+    ]
+  },
+  "magatsu.signal_noise": {
+    "subtitle": "subtitles.katanacraft.magatsu.signal_noise",
+    "sounds": [
+      {
+        "name": "katanacraft:magatsu/signal_noise",
+        "stream": false
+      }
+    ]
+  },
+  "magatsu.camera_break": {
+    "subtitle": "subtitles.katanacraft.magatsu.camera_break",
+    "sounds": [
+      {
+        "name": "katanacraft:magatsu/camera_break",
+        "stream": false
+      }
+    ]
+  },
   "divinity.heartbeat": {
     "subtitle": "subtitles.katanacraft.divinity.heartbeat",
     "sounds": [
@@ -284,6 +311,112 @@
       {
         "name": "minecraft:entity.ender_dragon.death",
         "type": "event"
+      }
+    ]
+  },
+  "mizuchi.cast": {
+    "subtitle": "subtitles.katanacraft.mizuchi.cast",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/cast",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.guard": {
+    "subtitle": "subtitles.katanacraft.mizuchi.guard",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/guard_1",
+        "stream": false
+      },
+      {
+        "name": "katanacraft:mizuchi/guard_2",
+        "stream": false
+      },
+      {
+        "name": "katanacraft:mizuchi/guard_3",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.parry": {
+    "subtitle": "subtitles.katanacraft.mizuchi.parry",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/parry",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.fang_charge": {
+    "subtitle": "subtitles.katanacraft.mizuchi.fang_charge",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/fang_charge",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.fang_fire": {
+    "subtitle": "subtitles.katanacraft.mizuchi.fang_fire",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/fang_fire",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.breath_in": {
+    "subtitle": "subtitles.katanacraft.mizuchi.breath_in",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/breath_in",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.steam": {
+    "subtitle": "subtitles.katanacraft.mizuchi.steam",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/steam",
+        "stream": false
+      }
+    ]
+  },
+  "mizuchi.puff": {
+    "subtitle": "subtitles.katanacraft.mizuchi.puff",
+    "sounds": [
+      {
+        "name": "katanacraft:mizuchi/puff_1",
+        "stream": false
+      },
+      {
+        "name": "katanacraft:mizuchi/puff_2",
+        "stream": false
+      },
+      {
+        "name": "katanacraft:mizuchi/puff_3",
+        "stream": false
+      }
+    ]
+  },
+  "watatsumi.charge": {
+    "subtitle": "subtitles.katanacraft.watatsumi.charge",
+    "sounds": [
+      {
+        "name": "katanacraft:watatsumi/charge",
+        "stream": false
+      }
+    ]
+  },
+  "watatsumi.roar": {
+    "subtitle": "subtitles.katanacraft.watatsumi.roar",
+    "sounds": [
+      {
+        "name": "katanacraft:watatsumi/roar",
+        "stream": false
       }
     ]
   }

@@ -24,6 +24,62 @@
         "katanacraft:drawn": 1
       },
       "model": "katanacraft:item/uchigatana_drawn"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:magatsu": 0.3
+      },
+      "model": "katanacraft:item/uchigatana_drawn_dark1"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:magatsu": 0.6
+      },
+      "model": "katanacraft:item/uchigatana_drawn_dark2"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:magatsu": 0.9
+      },
+      "model": "katanacraft:item/uchigatana_drawn_dark3"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.25
+      },
+      "model": "katanacraft:item/katana_hidden"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.5
+      },
+      "model": "katanacraft:item/uchigatana_odachi"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.6
+      },
+      "model": "katanacraft:item/uchigatana_odachi_fp"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.8
+      },
+      "model": "katanacraft:item/uchigatana_odachi_crimson"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.95
+      },
+      "model": "katanacraft:item/uchigatana_odachi_crimson_fp"
     }
   ]
 }

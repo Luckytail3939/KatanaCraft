@@ -18,6 +18,7 @@ import java.util.List;
  *  Points    吸った魂の量
  *  Equipped  装備している技の id（最大 SLOTS 個）
  *  Stars     奥義の八芒星の灯った数（強化光波を放つたびに1つ灯る。8つで奥義の条件の1つ）
+ *  Spent     ほかの技で使った八芒星の数（奥義を放つ条件。奥義を放つと 0 に戻る）
  *  Inherit   再鍛造で引き継いだ割合（%）… 説明文の表示用
  *  Learned   これまでに会得した技の id。再鍛造しても消えず、系譜を継いだ刀ならどれでも使える
  *  Traits    再鍛造で受け継いだ特性（KatanaTrait）
@@ -176,6 +177,50 @@ public final class KatanaSoul {
         return true;
     }
 
+    // ------------------------------------------------------------------ 神格の技（神格剤を打った間だけ撃てる）
+
+    /** 手に持つ刀の種類か系譜に、その神格の技の刀が入っているか */
+    public static boolean divineHomeOk(ItemStack stack, KatanaTechnique t) {
+        String home = t.divineHome();
+        if (home == null) return false;
+        net.minecraft.resources.ResourceLocation id = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if (id != null && id.toString().equals(home)) return true;
+        ListTag l = get(stack).getList("Lineage", Tag.TAG_STRING);
+        for (int i = 0; i < l.size(); i++) if (l.getString(i).equals(home)) return true;
+        return false;
+    }
+
+    /** その神格の技を選べるか（会得していて、刀の種類か系譜が合う） */
+    public static boolean divineSelectable(ItemStack stack, KatanaTechnique t) {
+        return t.isDivine() && learned(stack, t) && divineHomeOk(stack, t);
+    }
+
+    /** 選んでいる神格の技（選んでいなければ、選べる最初の技。無ければ null） */
+    @javax.annotation.Nullable
+    public static KatanaTechnique selectedDivine(ItemStack stack) {
+        CompoundTag soul = get(stack);
+        if (soul.contains("Divine")) {
+            KatanaTechnique t = KatanaTechnique.byId(soul.getString("Divine"));
+            if (t != null && divineSelectable(stack, t)) return t;
+            if (soul.getString("Divine").isEmpty()) return null;   // わざと外している
+        }
+        for (KatanaTechnique t : KatanaTechnique.divineValues()) if (divineSelectable(stack, t)) return t;
+        return null;
+    }
+
+    /** 神格の技を選ぶ／外す。成功したら true */
+    public static boolean toggleDivine(ItemStack stack, KatanaTechnique t) {
+        if (!divineSelectable(stack, t)) return false;
+        CompoundTag soul = getOrCreate(stack);
+        soul.putString("Divine", selectedDivine(stack) == t ? "" : t.id);
+        return true;
+    }
+
+    /** 今、神格の技として撃てるか（神格中であることは見ない） */
+    public static boolean divineReady(ItemStack stack, KatanaTechnique t) {
+        return selectedDivine(stack) == t && points(stack) >= KatanaTechnique.SHINKOKU_SOUL;
+    }
+
     // ------------------------------------------------------------------ 奥義のボタン
 
     /** 奥義を放つボタン（KatanaTechnique.BIND_USE / BIND_ATTACK） */
@@ -233,6 +278,27 @@ public final class KatanaSoul {
 
     public static void setStars(ItemStack stack, int stars) {
         getOrCreate(stack).putInt("Stars", Mth.clamp(stars, 0, MAX_STARS));
+    }
+
+    /** ほかの技で使った八芒星の数（奥義を放つと 0 に戻る） */
+    public static int spent(ItemStack stack) {
+        return Math.max(0, get(stack).getInt("Spent"));
+    }
+
+    public static void setSpent(ItemStack stack, int n) {
+        getOrCreate(stack).putInt("Spent", Mth.clamp(n, 0, 99));
+    }
+
+    /**
+     * この刀で奥義 t を放つまでに、ほかの技で使う八芒星の数（0 = 条件なし）。
+     * 星を使うほかの技をまだ一つも会得していない刀は、条件を満たしようがないので 0
+     */
+    public static int ougiNeed(ItemStack stack, KatanaTechnique t) {
+        int need = t.ougiSpend();
+        if (need <= 0) return 0;
+        for (KatanaTechnique o : KatanaTechnique.values())
+            if (o.listed() && !o.isOugi() && o.starCost > 0 && learned(stack, o)) return need;
+        return 0;
     }
 
     // ------------------------------------------------------------------ 再鍛造
@@ -386,6 +452,9 @@ public final class KatanaSoul {
         if (soul.getInt("Stars") > 0) {
             tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.stars",
                     Mth.clamp(soul.getInt("Stars"), 0, MAX_STARS), MAX_STARS)).withStyle(ChatFormatting.YELLOW));
+        }
+        if (soul.getInt("Spent") > 0) {
+            tooltip.add(Component.literal(" ").append(Component.translatable("soul.katanacraft.spent", soul.getInt("Spent"))).withStyle(ChatFormatting.GOLD));
         }
     }
 }

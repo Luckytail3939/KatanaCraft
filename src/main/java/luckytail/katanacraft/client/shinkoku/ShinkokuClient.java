@@ -65,15 +65,18 @@ public final class ShinkokuClient {
             CASTS.put(p.casterId, c);
             RiftWorlds.prepare(worldOf(p.plan));
             if (mc.level != null && mc.level.getEntity(p.casterId) instanceof Player pl) {
-                luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, 0, ShinkokuPlan.END + ShinkokuPlan.EXTRA + 4);
-                luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "ult_tokitachi", 2);
+                luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, 44, ShinkokuPlan.END + ShinkokuPlan.EXTRA + 4);
+                luckytail.katanacraft.client.KatanaAnimationHooks.playNamed(pl, "shinkoku_cast", 2);
                 if (pl == mc.player) beginCamera(c);
             }
         } else {
             Cast c = CASTS.get(p.casterId);
             if (c != null && c.end == Long.MAX_VALUE) {
                 c.end = now;
-                if (mc.level != null && mc.level.getEntity(p.casterId) instanceof Player pl) ShinkokuFx.shatterKatana(pl);
+                if (mc.level != null && mc.level.getEntity(p.casterId) instanceof Player pl) {
+                    luckytail.katanacraft.client.KatanaAnimationHooks.stop(pl, 8);
+                    ShinkokuFx.shatterKatana(pl);
+                }
             }
         }
     }

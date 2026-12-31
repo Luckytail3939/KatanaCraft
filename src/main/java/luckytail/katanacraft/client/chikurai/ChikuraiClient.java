@@ -49,7 +49,10 @@ public final class ChikuraiClient {
 
     public static void handle(S2CChikuraiPacket p) {
         long now = ClientKatanaState.clientTicks;
-        if (p.state == S2CChikuraiPacket.OPEN) {
+        if (p.state == S2CChikuraiPacket.START) {
+            // 抜いて刀を立て、雷を集める（鞘に納めるのは 60）
+            castMotion(p.entityId, "chikurai_cast", 2, 60);
+        } else if (p.state == S2CChikuraiPacket.OPEN) {
             Shield s = new Shield();
             s.open = now;
             s.kind = p.kind;
@@ -63,8 +66,20 @@ public final class ChikuraiClient {
             Shield s = SHIELDS.get(p.entityId);
             if (s == null) return;
             s.close = now;
-            if (p.state == S2CChikuraiPacket.DISCHARGE) s.burst = now;
+            if (p.state == S2CChikuraiPacket.DISCHARGE) {
+                s.burst = now;
+                if (s.kind == S2CChikuraiPacket.KIND_CHIKURAI) castMotion(p.entityId, "chikurai_burst", 0, 17);
+            }
         }
+    }
+
+    /** 蓄雷の体の動き（一人称の自分には付けない）。draw: 抜く tick / sheathe: 鞘に納まる tick */
+    private static void castMotion(int id, String clip, int draw, int sheathe) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getEntity(id) instanceof net.minecraft.world.entity.player.Player pl)) return;
+        if (luckytail.katanacraft.client.ClientDrawState.isDrawnOrDrawing(pl)) draw = 0; // すでに抜いている
+        if (!luckytail.katanacraft.client.KatanaAnimationHooks.playThirdPerson(pl, clip, 2)) return;
+        luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, draw, sheathe);
     }
 
     // ------------------------------------------------------------------ 雷鏡の反撃の動き

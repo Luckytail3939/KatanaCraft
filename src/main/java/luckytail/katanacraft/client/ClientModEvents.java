@@ -48,6 +48,16 @@ public final class ClientModEvents {
                 if (item instanceof KatanaItem) {
                     ItemProperties.register(item, drawn,
                             (stack, level, entity, seed) -> entity != null && ClientDrawState.isDrawn(entity) ? 1F : 0F);
+                    // 神格の技「冥糸・禍津大蜘蛛」: 刀身が黒く怪しく光る（3段階のモデル）
+                    ItemProperties.register(item, ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "magatsu"),
+                            (stack, level, entity, seed) -> luckytail.katanacraft.client.magatsu.MagatsuClient.bladeDark(entity));
+                    // 奥義「冥糸・黄泉還り」: 大太刀（0.5）・赤黒く光る大太刀（0.8）。自分の一人称では、刀身の長い版（0.6・1）
+                    ItemProperties.register(item, ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "odachi"),
+                            (stack, level, entity, seed) -> luckytail.katanacraft.client.meishi.YomigaeriClient.odachiModel(entity));
+                    // 鎖蛇の固有技: 鞭に変形している間のモデル（KusariRenderer）
+                    if (item instanceof luckytail.katanacraft.item.KusarihebiItem)
+                        ItemProperties.register(item, ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "kusari"),
+                                (stack, level, entity, seed) -> luckytail.katanacraft.client.kusari.KusariClient.model(entity));
                 }
             }
         });
@@ -59,6 +69,7 @@ public final class ClientModEvents {
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) rm -> {
             luckytail.katanacraft.client.fp.FpPlayer.invalidate();
             luckytail.katanacraft.client.shinkoku.RiftWorlds.invalidate();
+            luckytail.katanacraft.client.magatsu.MagatsuLost.invalidate();
         });
     }
 
@@ -72,6 +83,11 @@ public final class ClientModEvents {
                 event.register(katana.getSheathModelLocation());
             }
         }
+        // 奥義「冥糸・黄泉還り」の大太刀（一人称ビューモデル用）
+        event.register(ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "item/meishi_odachi_fp_3d"));
+        event.register(ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "item/meishi_odachi_crimson_fp_3d"));
+        // 鎖蛇の変形（柄・刃9枚・掛け金・鎖の輪）
+        luckytail.katanacraft.client.kusari.KusariRenderer.registerModels(event::register);
     }
 
     /** プレイヤーの描画に「帯刀」レイヤーを追加（通常体型・細身体型の両方） */
@@ -84,6 +100,7 @@ public final class ClientModEvents {
         for (String skin : event.getSkins()) {
             PlayerRenderer renderer = event.getSkin(skin);
             if (renderer != null) renderer.addLayer(new KatanaHipLayer(renderer));
+            if (renderer != null) renderer.addLayer(new HeadTrack(renderer));
         }
     }
 
@@ -91,6 +108,12 @@ public final class ClientModEvents {
     public static void onRegisterKeys(RegisterKeyMappingsEvent event) {
         event.register(ClientKeys.GUARD);
         event.register(ClientKeys.TECH_WHEEL);
+    }
+
+    /** 鎖蛇: 耐久値のバーの上に、毒の残りのゲージ */
+    @SubscribeEvent
+    public static void onRegisterItemDecorations(net.minecraftforge.client.event.RegisterItemDecorationsEvent event) {
+        event.register(luckytail.katanacraft.registry.ModItems.KUSARIHEBI.get(), new luckytail.katanacraft.client.kusari.KusariVenomBar());
     }
 
     @SubscribeEvent
@@ -101,10 +124,15 @@ public final class ClientModEvents {
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "runes", KatanaHud.RUNES);
         // ホットバーの右に奥義のゲージ（奥義を装備した紫電を持っている時）
         event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "ult_gauge", luckytail.katanacraft.client.ult.UltHud.GAUGE);
+        // 画面の左端に、水蛟ノ匣の残り（水の球）
+        event.registerAbove(VanillaGuiOverlay.HOTBAR.id(), "mizuchi_gauge", luckytail.katanacraft.client.mizuchi.MizuchiClient.GAUGE);
         event.registerAboveAll("technique_wheel", luckytail.katanacraft.client.ult.TechniqueRadialScreen.OVERLAY);
         event.registerBelowAll("jinrai_tint", luckytail.katanacraft.client.jinrai.JinraiClient.TINT);
         event.registerBelowAll("chikurai_edge", luckytail.katanacraft.client.chikurai.ChikuraiClient.EDGE);
         event.registerBelowAll("hydra_tornado_edge", luckytail.katanacraft.client.hydra.HydraClientFx.TORNADO_EDGE);
+        event.registerBelowAll("meikai_fog", luckytail.katanacraft.client.meikai.MeikaiSky.FOG_OVERLAY);
+        // 石棺から第二層へのムービーの黒い帯と暗転（いちばん上に）
+        event.registerAboveAll("meikai_cinema", luckytail.katanacraft.client.meikai.sea.MeikaiCinema.OVERLAY);
     }
 
     /** 地上の空の描き方（止まった時の中では雨や雪も止まる。それ以外はバニラのまま） */
@@ -114,6 +142,8 @@ public final class ClientModEvents {
                 new luckytail.katanacraft.client.ult.FrozenWeather());
         // 冥界第一層の空（大穴の上の月・ふつうの雲なし）
         event.register(luckytail.katanacraft.client.meikai.MeikaiSky.EFFECTS_ID, new luckytail.katanacraft.client.meikai.MeikaiSky.Effects());
+        // 冥界第二層（冥海）: 空のない、霧の海
+        event.register(luckytail.katanacraft.client.meikai.sea.MeikaiSeaSky.EFFECTS_ID, new luckytail.katanacraft.client.meikai.sea.MeikaiSeaSky.Effects());
     }
 
     /** 奥義の演出用の粒子 */
@@ -122,6 +152,7 @@ public final class ClientModEvents {
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.GLOW.get(), luckytail.katanacraft.client.particle.FxParticles.GlowProvider::new);
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.MIST.get(), luckytail.katanacraft.client.particle.FxParticles.MistProvider::new);
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.ASH.get(), luckytail.katanacraft.client.particle.FxParticles.AshProvider::new);
+        event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.STEAM.get(), luckytail.katanacraft.client.mizuchi.SteamParticle.Provider::new);
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.FALLS_MIST.get(), luckytail.katanacraft.client.meikai.FallsMist.Provider::new);
         event.registerSpriteSet(luckytail.katanacraft.registry.ModParticles.VENOM_DROP.get(), luckytail.katanacraft.client.hydra.VenomDrop.Provider::new);
     }
@@ -137,6 +168,22 @@ public final class ClientModEvents {
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "shinkoku_warp"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
                 s -> luckytail.katanacraft.client.shinkoku.ShinkokuClient.WARP_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "magatsu_warp"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.magatsu.MagatsuClient.WARP_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "magatsu_lost"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.magatsu.MagatsuLost.SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "magatsu_glass"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY),
+                s -> luckytail.katanacraft.client.magatsu.MagatsuLost.GLASS = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "magatsu_void"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.magatsu.MagatsuVoid.SHADER = s);
         event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "shinkoku_portal"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_COLOR),
@@ -157,6 +204,34 @@ public final class ClientModEvents {
                         ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "jinrai_view"),
                         com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
                 s -> luckytail.katanacraft.client.jinrai.JinraiClient.VIEW_SHADER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "mizuchi_fluid"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY),
+                s -> luckytail.katanacraft.client.mizuchi.MizuchiClient.FLUID = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "watatsumi_water"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY),
+                s -> luckytail.katanacraft.client.mizuchi.WatatsumiClient.WATER = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "watatsumi_rift"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY),
+                s -> luckytail.katanacraft.client.mizuchi.WatatsumiClient.RIFT = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "watatsumi_warp"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.mizuchi.WatatsumiClient.WARP = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "watatsumi_sky"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.mizuchi.WatatsumiClient.SKY = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "watatsumi_impact"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.mizuchi.WatatsumiClient.IMPACT = s);
+        event.registerShader(new net.minecraft.client.renderer.ShaderInstance(event.getResourceProvider(),
+                        ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "watatsumi_flash"),
+                        com.mojang.blaze3d.vertex.DefaultVertexFormat.POSITION_TEX),
+                s -> luckytail.katanacraft.client.mizuchi.WatatsumiClient.FLASH = s);
         luckytail.katanacraft.client.ult.VfxBridge.clearCache();
     }
 
@@ -170,6 +245,16 @@ public final class ClientModEvents {
         event.registerEntityRenderer(ModEntities.HYDRA_WAVE.get(), luckytail.katanacraft.client.hydra.HydraWaveRenderer::new);
         event.registerEntityRenderer(ModEntities.HYDRA_TORNADO.get(), luckytail.katanacraft.client.hydra.HydraTornadoRenderer::new);
         event.registerEntityRenderer(ModEntities.HYDRA_MORTAR.get(), luckytail.katanacraft.client.hydra.HydraMortarRenderer::new);
+        // カロン（冥界第二層）
+        event.registerEntityRenderer(ModEntities.CHARON.get(), luckytail.katanacraft.client.charon.CharonRenderer::new);
+        event.registerEntityRenderer(ModEntities.CHARON_SKULL.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.Skull::new);
+        event.registerEntityRenderer(ModEntities.CHARON_SPIKE.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.Spike::new);
+        event.registerEntityRenderer(ModEntities.CHARON_TURRET.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.Turret::new);
+        event.registerEntityRenderer(ModEntities.CHARON_PRISON.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.Prison::new);
+        event.registerEntityRenderer(ModEntities.CHARON_PALM.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.Palm::new);
+        event.registerEntityRenderer(ModEntities.CHARON_GIANT_BONE.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.GiantBone::new);
+        event.registerEntityRenderer(ModEntities.CHARON_BONE_SEG.get(), net.minecraft.client.renderer.entity.NoopRenderer::new);
+        event.registerEntityRenderer(ModEntities.CHARON_OAR.get(), luckytail.katanacraft.client.charon.CharonPartsRenderers.Oar::new);
         event.registerEntityRenderer(ModEntities.KAGINAWA_HOOK.get(), luckytail.katanacraft.client.hraesvelgr.KaginawaHookRenderer::new);
         event.registerEntityRenderer(ModEntities.HRAESVELGR.get(), luckytail.katanacraft.client.hraesvelgr.HraesvelgrRenderer::new);
         event.registerEntityRenderer(ModEntities.ARACHNE.get(), luckytail.katanacraft.client.arachne.ArachneRenderer::new);

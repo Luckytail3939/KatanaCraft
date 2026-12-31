@@ -12,7 +12,7 @@ import javax.annotation.Nullable;
  * 新しい技を足すときは、ここに1行足して、発動の処理を書く。
  *   id      : NBT・翻訳キーに使う名前（technique.katanacraft.<id>）
  *   level   : 会得に必要な魂の段階
- *   trait   : 会得に必要な特性（null = どの刀でも）。紫電の技は「雷」、冥糸の技は「魂縛り」
+ *   trait   : 会得に必要な特性（null = どの刀でも）。紫電の技は「雷」、冥糸の技は「魂縛り」、鎖蛇の技は「水蛇」
  *   lineage : 系譜に必要な刀（この刀の元＝再鍛造の材料にした刀の種類。null = 不要）。系譜で開く技に使う
  *   prereq  : 先に会得している必要がある技（元の刀＝系譜で会得していればよい）
  *   stars   : 発動に使う八芒星の数（0 = 使わない）
@@ -44,20 +44,79 @@ public enum KatanaTechnique {
     YOMIGUMO("yomigumo", 2, KatanaTrait.SOUL_BIND, 2, 0),
     /** 奥義「冥糸・月輪八脚」: 背から冥蜘蛛の脚を生やし、月の輪のような斬撃を周りへ撒き散らす */
     GETSURIN("getsurin", 3, KatanaTrait.SOUL_BIND, 4, 1),
+    /** 「冥糸・魂喰」: まわりの敵へ魂の糸を刺し、脈打つように魂を吸い上げて、大きく体力を取り戻す（重い回復技） */
+    TAMAGUI("tamagui", 3, KatanaTrait.SOUL_BIND, 6, 0),
     /** 奥義「冥糸・絡新婦」（本家）: 黄泉の門から魂の糸を垂らして巣を張る。爆ぜない。触れた敵に死の刃の傷を負わせ続ける */
-    JOROGUMO_MEISHI("jorogumo_meishi", 4, KatanaTrait.SOUL_BIND, 4, 0),
+    JOROGUMO_MEISHI("jorogumo_meishi", 4, KatanaTrait.SOUL_BIND, 6, 0),
     /**
-     * 奥義「神刻断ち」（刻断ちの上位）: 神格の間だけ撃てる。刻断ちを会得した刀・魂 SHINKOKU_SOUL 以上。
-     * 技の台には出ない（装備しない）。神格の間は、この技だけが選ばれる。
+     * 奥義「冥糸・黄泉還り」（強化）: 溜めた一太刀で冥界への亀裂を裂き、刀を突き入れて黄泉の力を纏わせる。
+     * 刀身が伸びて大太刀になり、しばらくの間リーチと攻撃力が上がる。その間は月輪八脚・黄泉刃も強くなる
      */
-    SHINKOKU("shinkoku", 0, null, 0, 0, TOKITACHI);
+    YOMIGAERI("yomigaeri", 5, KatanaTrait.SOUL_BIND, 7, 0),
+    /**
+     * 神格の技「神刻断ち」（刻断ちの上位）: 神格の間だけ撃てる。刻断ちを会得した刀・魂 SHINKOKU_SOUL 以上。
+     * 紫電（または紫電を系譜に持つ刀）でだけ撃てる。継承の座の「神格の技」の頁で選ぶ。
+     */
+    SHINKOKU("shinkoku", 0, null, 0, 0, TOKITACHI),
+    /**
+     * 神格の技「冥糸・禍津大蜘蛛」: 標的を魂の糸で簀巻きにして空の沼へ吊り上げ、
+     * 自分の影から刀に封じた大蜘蛛を呼び起こして呑ませる。冥糸（または冥糸を系譜に持つ刀）でだけ撃てる。
+     */
+    MAGATSU("magatsu", 0, null, 0, 0, JOROGUMO_MEISHI),
+    /**
+     * 奥義「鎖蛇・水蛟ノ匣（みずちのはこ）」: 半透明の水でできた完全な立方体を宙に呼び出す。まわりの敵を自動で攻撃し、
+     * ガードすると体を覆って守る。水がなくなるまで付き従う
+     */
+    MIZUCHI("mizuchi", 3, KatanaTrait.SERPENT, 6, 0),
+    /** 「鎖蛇・水蛟ノ牙」: 左手を胸の前に構えてまわりの水を集め、渦巻くドリルにして撃ち出す。当たった敵をすべて貫く */
+    MIZUCHI_FANG("mizuchi_fang", 1, KatanaTrait.SERPENT, 2, 0),
+    /** 「鎖蛇・水蛟ノ息吹」: まわりの水を身に取り込み、蒸気機関のように沸かして、移動の速さと少しの耐性を得る */
+    MIZUCHI_BREATH("mizuchi_breath", 2, KatanaTrait.SERPENT, 2, 0),
+    /** 「鎖蛇・水蛟ノ慈雨」: 水の蛇を空へ昇らせて雨を呼ぶ。雨の間は、匣・息吹・牙が強くなる */
+    MIZUCHI_RAIN("mizuchi_rain", 4, KatanaTrait.SERPENT, 2, 0),
+    /** 「鎖蛇・水蛟ノ揺籃」: 水の玉に包まれて傷を癒やす、手軽な回復技。慈雨の中では、早く多く治る */
+    MIZUCHI_CRADLE("mizuchi_cradle", 1, KatanaTrait.SERPENT, 1, 0),
+    /**
+     * 神格の技「鎖蛇・海神穿ち（わたつみうがち）」: 天へ伸ばした鎖に水の二重螺旋を巻きつけ、最高速の渦にして前へ放つ。
+     * 水の蛇の首が 3 つ絡みあって進み、通った空間を削り取る。鎖蛇（または鎖蛇を系譜に持つ刀）でだけ撃てる。
+     */
+    WATATSUMI("watatsumi", 0, null, 0, 0, MIZUCHI);
 
-    /** 神刻断ちに必要な魂 */
+    /** 神格の技に必要な魂 */
     public static final int SHINKOKU_SOUL = 5000;
 
-    /** 技の台に出して装備できるか（神刻断ちは出さない） */
+    /** 神格の技か（神格剤を打った間だけ撃てる。技の台の別の頁で選ぶ） */
+    public boolean isDivine() {
+        return this == SHINKOKU || this == MAGATSU || this == WATATSUMI;
+    }
+
+    /** 神格の技を撃てる刀（この刀か、この刀を系譜に持つ刀） */
+    @Nullable
+    public String divineHome() {
+        return switch (this) {
+            case SHINKOKU -> "katanacraft:shiden";
+            case MAGATSU -> "katanacraft:meishi";
+            case WATATSUMI -> "katanacraft:kusarihebi";
+            default -> null;
+        };
+    }
+
+    /** 神格の技の一覧 */
+    public static KatanaTechnique[] divineValues() {
+        return java.util.Arrays.stream(values()).filter(KatanaTechnique::isDivine).toArray(KatanaTechnique[]::new);
+    }
+
+    /** 神格の技を撃てる刀の名前 */
+    public Component divineHomeName() {
+        String h = divineHome();
+        net.minecraft.world.item.Item it = h == null ? null : net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
+                net.minecraft.resources.ResourceLocation.tryParse(h));
+        return it != null ? Component.translatable(it.getDescriptionId()) : Component.literal(String.valueOf(h));
+    }
+
+    /** 技の台（ふつうの頁）に出して装備できるか（神格の技は別の頁） */
     public boolean listed() {
-        return this != SHINKOKU;
+        return !isDivine();
     }
 
     /** 技の台に並ぶ技 */
@@ -78,8 +137,19 @@ public enum KatanaTechnique {
      * 新しく「奥義・○○」を足した時は、ここにも足す。
      */
     public boolean isOugi() {
-        return this == TOKITACHI;
+        return this == TOKITACHI || this == YOMIGAERI || this == MIZUCHI;
     }
+
+    /** 奥義を放つまでに、ほかの技で使う八芒星の数（コンフィグ。奥義でなければ 0）。刀ごとの判定は KatanaSoul.ougiNeed */
+    public int ougiSpend() {
+        return switch (this) {
+            case MIZUCHI -> luckytail.katanacraft.Config.OUGI_SPEND_KUSARIHEBI.get();
+            case YOMIGAERI -> luckytail.katanacraft.Config.OUGI_SPEND_MEISHI.get();
+            case TOKITACHI -> luckytail.katanacraft.Config.OUGI_SPEND_SHIDEN.get();
+            default -> 0;
+        };
+    }
+
     public final int defaultBind;
     /** 系譜に必要な刀の id（null = 不要） */
     @Nullable
@@ -134,7 +204,10 @@ public enum KatanaTechnique {
     }
 
     public Component description() {
-        return Component.translatable("technique.katanacraft." + id + ".desc");
+        net.minecraft.network.chat.MutableComponent c = Component.translatable("technique.katanacraft." + id + ".desc");
+        if (ougiSpend() > 0) c.append("\n").append(Component.translatable("gui.katanacraft.ougi_spend.desc", ougiSpend())
+                .withStyle(net.minecraft.ChatFormatting.GOLD));
+        return c;
     }
 
     @Nullable

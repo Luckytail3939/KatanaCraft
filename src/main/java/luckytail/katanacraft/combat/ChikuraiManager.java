@@ -117,6 +117,7 @@ public final class ChikuraiManager {
         sl.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 0.9F, 1.6F);
         sl.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.RESPAWN_ANCHOR_CHARGE, SoundSource.PLAYERS, 0.7F, 1.3F);
         p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        shield(p, luckytail.katanacraft.network.S2CChikuraiPacket.START);
     }
 
     private static void end(ServerPlayer p) {

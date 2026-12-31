@@ -1,0 +1,7 @@
+newmtl blade
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/meishi_odachi
+
+newmtl rest
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/meishi_odachi

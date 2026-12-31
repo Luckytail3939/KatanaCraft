@@ -71,6 +71,7 @@ public final class ClientSlashFx {
     public static void onAction(Player player, KatanaAction action) {
         // 一人称ビューモデルが刀身の軌跡を描いているときは、固定の弧を出さない
         if (luckytail.katanacraft.client.fp.FpViewmodel.ownsSlash(player, action)) return;
+        if (luckytail.katanacraft.client.kusari.KusariClient.whip(player)) return;   // 鎖蛇の鞭: 鞭そのものの軌跡で見せる
         switch (action) {
             // 通常斬撃
             case LIGHT_1 -> add(player, 4.8F, 225, 1.6F, 0.28F, 120, TILT, 2.5F);   // 右上→左下（袈裟斬り）
@@ -91,13 +92,14 @@ public final class ClientSlashFx {
                 if (player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.UchigatanaItem) {
                     // 打刀・一閃: 駆け抜けながらの抜き打ち（横一文字）
                     add(player, luckytail.katanacraft.item.UchigatanaItem.KICK + 0.6F, 0, 2.3F, 0.42F, 150, TILT, 2.0F);
-                } else if (!(player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.MeishiItem)) {
-                    // （冥糸の魂縫いは突きなので、弧は出さない）
+                } else if (!(player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.MeishiItem)
+                        && !(player.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KusarihebiItem)) {
+                    // （冥糸の魂縫いは突き、鎖蛇は鞭そのものを描くので、弧は出さない）
                     add(player, 5.6F, 0, 2.4F, 0.5F, 150, TILT, 2.5F);
                 }
             }
             // 弾き: 小さく鋭い火花の弧
-            case PARRY -> add(player, 0F, 30, 1.0F, 0.15F, 80, TILT, 1.5F);
+            case PARRY -> add(player, 0F, KatanaAnimationHooks.parryBack(player) ? 150 : 30, 1.0F, 0.15F, 80, TILT, 1.5F);
             default -> {
             }
         }

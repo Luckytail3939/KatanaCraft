@@ -1,0 +1,37 @@
+{
+  "parent": "katanacraft:katanacraft/tamahagane",
+  "display": {
+    "icon": {
+      "item": "katanacraft:hydra_fang"
+    },
+    "title": {
+      "translate": "advancements.katanacraft.hydra_fang.title"
+    },
+    "description": {
+      "translate": "advancements.katanacraft.hydra_fang.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": true
+  },
+  "criteria": {
+    "has_hydra_fang": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:hydra_fang"
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "requirements": [
+    [
+      "has_hydra_fang"
+    ]
+  ]
+}

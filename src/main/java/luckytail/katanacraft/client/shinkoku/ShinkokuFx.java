@@ -321,7 +321,7 @@ public final class ShinkokuFx {
     }
 
     /** 刀が砕けた: 破片が飛び散り、光になって消える */
-    static void shatterKatana(Player p) {
+    public static void shatterKatana(Player p) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         RandomSource r = mc.level.random;
@@ -483,8 +483,10 @@ public final class ShinkokuFx {
         }
         if (self) return;
         // 背中の魔法陣（頭の後ろ、体の向きに立つ）
-        double headY = p.getEyeHeight() + 0.05;
-        Vec3 hc = pos.add(0, headY, 0).subtract(fwd.scale(0.45));
+        // 頭の位置と向きは、描かれたモデルから取る（技のモーションで体が傾いても、顔からずれないように）
+        Matrix4f head = luckytail.katanacraft.client.HeadTrack.head(p, ps.last().pose(), cam, partial);
+        Vec3 mid = head == null ? pos.add(0, p.getEyeHeight() + 0.05, 0) : onHead(head, 0, -0.25F, 0).add(cam);
+        Vec3 hc = mid.subtract(fwd.scale(0.45));
         ps.pushPose();
         ps.translate(hc.x - cam.x, hc.y - cam.y, hc.z - cam.z);
         ps.mulPose(Axis.YP.rotationDegrees(-by * Mth.RAD_TO_DEG));
@@ -494,7 +496,7 @@ public final class ShinkokuFx {
         ps.popPose();
         // 頭上の小さな魔法陣
         ps.pushPose();
-        ps.translate(pos.x - cam.x, pos.y + p.getBbHeight() + 0.45 - cam.y, pos.z - cam.z);
+        ps.translate(mid.x - cam.x, mid.y + 0.58 - cam.y, mid.z - cam.z);
         ps.mulPose(Axis.YP.rotation(-t * 0.05F));
         circle(ps, vc, 0.45F, t, 0.8F * pulse, false);
         ps.popPose();
@@ -506,9 +508,20 @@ public final class ShinkokuFx {
         Vec3 eye = p.getEyePosition(partial).add(hf.scale(0.27)).add(0, -0.02, 0);
         for (int s = -1; s <= 1; s += 2) {
             Vec3 e = eye.add(hr.scale(0.12 * s));
+            if (head != null) {
+                // モデルの顔の、目の所（顔の面からわずかに手前）
+                e = onHead(head, -0.125F * s, -0.22F, -0.288F).add(cam);
+                hr = onHead(head, -1F, 0F, 0F).subtract(onHead(head, 0F, 0F, 0F)).normalize();
+            }
             RaijuFx.bolt(ps.last(), vc, e.subtract(hr.scale(0.06)).subtract(cam), e.add(hr.scale(0.06)).subtract(cam), s, 0.03F, 1, 0F, 1F, 0.95F, 0.7F, 1F);
             RaijuFx.bolt(ps.last(), vc, e.subtract(hr.scale(0.2)).subtract(cam), e.add(hr.scale(0.2)).subtract(cam), s + 9, 0.02F, 1, 0F, 1F, 0.8F, 0.3F, 0.5F * pulse);
         }
+    }
+
+    /** 頭のモデルの上の点（1 = 1 ブロック）。カメラからの位置を返す */
+    private static Vec3 onHead(Matrix4f head, float x, float y, float z) {
+        Vector3f v = head.transformPosition(new Vector3f(x, y, z));
+        return new Vec3(v.x, v.y, v.z);
     }
 
     /**

@@ -26,6 +26,7 @@ public class WazaMenu extends AbstractContainerMenu implements ActionMenu {
 
     public static final int A_TOGGLE = 20; // a = KatanaTechnique の番号
     public static final int A_BIND = 21;   // a = KatanaTechnique の番号（奥義を放つボタンを入れ替える）
+    public static final int A_DIVINE = 22; // a = 神格の技の番号（KatanaTechnique.divineValues()）。選ぶ／外す
 
     public static final int KATANA_X = 22, KATANA_Y = 44;
     public static final int INV_X = 47, INV_Y = 142;
@@ -61,6 +62,20 @@ public class WazaMenu extends AbstractContainerMenu implements ActionMenu {
 
     @Override
     public void handleAction(ServerPlayer player, int action, int a, int b, int c) {
+        if (action == A_DIVINE) {
+            ItemStack k = katana.getItem(0);
+            KatanaTechnique[] dv = KatanaTechnique.divineValues();
+            if (!(k.getItem() instanceof KatanaItem) || a < 0 || a >= dv.length) return;
+            boolean was = KatanaSoul.selectedDivine(k) == dv[a];
+            if (KatanaSoul.toggleDivine(k, dv[a])) {
+                katana.setChanged();
+                player.level().playSound(null, player.blockPosition(),
+                        was ? SoundEvents.ARMOR_EQUIP_IRON : SoundEvents.BEACON_POWER_SELECT, SoundSource.BLOCKS, 0.8F, was ? 1.4F : 0.7F);
+            } else {
+                player.level().playSound(null, player.blockPosition(), SoundEvents.VILLAGER_NO, SoundSource.BLOCKS, 0.5F, 1F);
+            }
+            return;
+        }
         if (action != A_TOGGLE && action != A_BIND) return;
         ItemStack k = katana.getItem(0);
         KatanaTechnique[] all = KatanaTechnique.listedValues();

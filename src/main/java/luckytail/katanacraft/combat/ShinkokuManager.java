@@ -80,8 +80,7 @@ public final class ShinkokuManager {
         ItemStack st = p.getMainHandItem();
         return p.isAlive() && !p.isSpectator() && !CASTS.containsKey(p.getUUID())
                 && p.hasEffect(ModEffects.DIVINITY.get())
-                && st.getItem() instanceof KatanaItem && KatanaSoul.learned(st, KatanaTechnique.SHINKOKU)
-                && KatanaSoul.points(st) >= KatanaTechnique.SHINKOKU_SOUL
+                && st.getItem() instanceof KatanaItem && KatanaSoul.divineReady(st, KatanaTechnique.SHINKOKU)
                 && CombatManager.get(p).ultGauge >= CombatManager.ULT_GAUGE_MAX
                 && !UltimateManager.isBusy(p) && !JinraiManager.isActive(p);
     }

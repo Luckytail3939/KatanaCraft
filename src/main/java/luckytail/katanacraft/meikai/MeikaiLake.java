@@ -84,6 +84,10 @@ public final class MeikaiLake {
         /** 開け終えた穴（ビット） */
         public int holesDone;
         public boolean finished;
+        /** 湖の底に石棺を置いた */
+        public boolean coffin;
+        /** 中央の陸地に明かりを置き終えた区画（すでに作られたワールドのため） */
+        public final Set<Long> lit = new HashSet<>();
         /** 抜く時に読み込まれていなかった区画（読み込まれたら抜く・塗り替える） */
         public final Set<Long> missed = new HashSet<>();
 
@@ -96,7 +100,9 @@ public final class MeikaiLake {
             s.holeSeed = t.getLong("HoleSeed");
             s.holesDone = t.getInt("HolesDone");
             s.finished = t.getBoolean("Finished");
+            s.coffin = t.getBoolean("Coffin");
             for (long l : t.getLongArray("Missed")) s.missed.add(l);
+            for (long l : t.getLongArray("Lit2")) s.lit.add(l);
             return s;
         }
 
@@ -109,7 +115,9 @@ public final class MeikaiLake {
             t.putLong("HoleSeed", holeSeed);
             t.putInt("HolesDone", holesDone);
             t.putBoolean("Finished", finished);
+            t.putBoolean("Coffin", coffin);
             t.put("Missed", new LongArrayTag(new ArrayList<>(missed)));
+            t.put("Lit2", new LongArrayTag(new ArrayList<>(lit)));
             return t;
         }
     }
@@ -132,6 +140,47 @@ public final class MeikaiLake {
         BASIN.sort(java.util.Comparator.comparingDouble(c -> (double) c.x * c.x + (double) c.z * c.z));
     }
 
+    /** 中央の陸地にかかる区画 */
+    private static final List<ChunkPos> ISLAND_CHUNKS = new ArrayList<>();
+
+    static {
+        int R = (int) Math.ceil((MeikaiLayout.RES_ISLAND + 12) / 16.0);
+        for (int cx = -R; cx <= R; cx++) {
+            for (int cz = -R; cz <= R; cz++) {
+                double nx = Mth.clamp(0, cx * 16, cx * 16 + 15), nz = Mth.clamp(0, cz * 16, cz * 16 + 15);
+                if (Math.sqrt(nx * nx + nz * nz) < MeikaiLayout.RES_ISLAND + 10) ISLAND_CHUNKS.add(new ChunkPos(cx, cz));
+            }
+        }
+    }
+
+    /**
+     * 中央の陸地を明るく: 地形を作る時に置く見えない明かり（MeikaiWatersFeature）を、
+     * それより前に作られたワールドにも、読み込まれている区画から一度だけ置く。
+     */
+    private static void lightIsland(ServerLevel sl, State s) {
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        for (ChunkPos c : ISLAND_CHUNKS) {
+            if (s.lit.contains(c.toLong()) || !sl.hasChunk(c.x, c.z)) continue;
+            for (int x = c.getMinBlockX(); x <= c.getMaxBlockX(); x++) {
+                for (int z = c.getMinBlockZ(); z <= c.getMaxBlockZ(); z++) {
+                    if (Math.floorMod(x, 7) != 3 || Math.floorMod(z, 7) != 3) continue;
+                    if (Math.sqrt((double) x * x + (double) z * z) > MeikaiLayout.RES_ISLAND + 10) continue;
+                    int top = sl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                    m.set(x, top - 1, z);
+                    if (!sl.getFluidState(m).isEmpty() || top - 1 < MeikaiLayout.RES_WATER) continue;
+                    m.set(x, top + 2, z);
+                    net.minecraft.world.level.block.state.BlockState old = sl.getBlockState(m);
+                    // 前に置いた明るすぎる明かりも、月明かりくらいに直す
+                    if (!old.isAir() && !old.is(net.minecraft.world.level.block.Blocks.LIGHT)) continue;
+                    sl.setBlock(m, net.minecraft.world.level.block.Blocks.LIGHT.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.LightBlock.LEVEL, MeikaiWatersFeature.ISLAND_LIGHT), 3);
+                }
+            }
+            s.lit.add(c.toLong());
+            s.setDirty();
+        }
+    }
+
     // ---------------------------------------------------------------- 毎 tick
 
     @SubscribeEvent
@@ -140,6 +189,7 @@ public final class MeikaiLake {
         State s = state(sl);
         drainedForWorldgen = s.defeated;
         long t = sl.getGameTime();
+        if (t % 100 == 0 && s.lit.size() < ISLAND_CHUNKS.size()) lightIsland(sl, s);
         if (!s.defeated) {
             if (t % 40 == 0) checkSpawn(sl, s);
             if (t % 10 == 0) poisonWater(sl);
@@ -148,6 +198,7 @@ public final class MeikaiLake {
             if (s.drainY >= DRAIN_BOTTOM) drainStep(sl, s);
             if (t % 40 == 0 && !s.missed.isEmpty()) catchUp(sl, s);
             if (s.drainY >= DRAIN_BOTTOM && t % 2 == 0) vortexFx(sl, s);
+            if (s.finished && !s.coffin && t % 40 == 0) placeCoffin(sl, s);
         }
     }
 
@@ -309,6 +360,56 @@ public final class MeikaiLake {
         sl.playSound(null, h.x, MeikaiLayout.RES_WATER, h.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 5F, 0.4F);
         sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, h.x, MeikaiLayout.RES_WATER, h.z, 1, h.r * 0.4, 1, h.r * 0.4, 0);
         return true;
+    }
+
+    /**
+     * 水が抜けきったら、湖の底に石棺を置く（第二層への入口）。穴をよけて、島から少し離れた所に。
+     * 深層岩の台と、四隅に魂のランタン。
+     */
+    private static void placeCoffin(ServerLevel sl, State s) {
+        List<Hole> hs = holes(s.holeSeed);
+        double cr = (MeikaiLayout.RES_ISLAND + MeikaiLayout.RES_BASIN) * 0.5;
+        int cx = 0, cz = 0;
+        boolean found = false;
+        for (int i = 0; i < 48 && !found; i++) {
+            double a = i * (Math.PI * 2 / 48);
+            int x = (int) Math.round(Math.cos(a) * cr), z = (int) Math.round(Math.sin(a) * cr);
+            boolean ok = true;
+            for (Hole h : hs) {
+                if (Math.hypot(h.x() - x, h.z() - z) < h.r() + 9) ok = false;
+            }
+            if (ok) {
+                cx = x;
+                cz = z;
+                found = true;
+            }
+        }
+        if (!found) return;
+        BlockPos probe = new BlockPos(cx, MeikaiLayout.RES_WATER, cz);
+        for (int dx = -4; dx <= 4; dx += 4) {
+            for (int dz = -4; dz <= 4; dz += 4) {
+                if (!sl.isLoaded(probe.offset(dx, 0, dz))) return;
+            }
+        }
+        // 湖の底の高さ（水の抜けた後の、いちばん上の岩）
+        BlockPos.MutableBlockPos m = new BlockPos.MutableBlockPos();
+        int floor = -1;
+        for (int y = MeikaiLayout.RES_WATER + 2; y > 8; y--) {
+            BlockState st = sl.getBlockState(m.set(cx, y, cz));
+            if (!st.isAir() && st.getFluidState().isEmpty() && st.isSolid()) {
+                floor = y;
+                break;
+            }
+        }
+        if (floor < 0) return;
+        luckytail.katanacraft.meikai.sea.SarcophagusBlock.placeShrine(sl, cx, floor, cz);
+        s.coffin = true;
+        s.setDirty();
+        sl.playSound(null, cx, floor + 1, cz, SoundEvents.ENDER_CHEST_OPEN, SoundSource.BLOCKS, 2F, 0.3F);
+        for (ServerPlayer p : sl.players()) {
+            if (Math.sqrt(p.getX() * p.getX() + p.getZ() * p.getZ()) < 500) p.displayClientMessage(Component.translatable("message.katanacraft.sarcophagus_appear"), false);
+        }
+        luckytail.katanacraft.Katanacraft.LOGGER.info("[KatanaCraft] Sarcophagus placed at {} {} {}", cx, floor + 1, cz);
     }
 
     /** 水位を1段ずつ下げる（湖全体を少しずつ） */

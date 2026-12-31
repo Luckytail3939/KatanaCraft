@@ -58,8 +58,13 @@ public class C2SUltimatePacket {
         if (tech < 0 || tech >= all.length) return;
         KatanaTechnique t = all[tech];
         // 神格中は神刻断ちしか撃てない（神刻断ちは装備しなくても、刻断ちを会得していれば出る）
-        if (t == KatanaTechnique.SHINKOKU) {
-            luckytail.katanacraft.combat.ShinkokuManager.tryStart(sp, targetId);
+        if (t.isDivine()) {
+            // 神格の技: 継承の座で選んだ技だけ（刀の種類か系譜が合うもの）
+            if (!sp.hasEffect(luckytail.katanacraft.registry.ModEffects.DIVINITY.get()) || !KatanaSoul.divineReady(st, t)) return;
+            if (t == KatanaTechnique.SHINKOKU) luckytail.katanacraft.combat.ShinkokuManager.tryStart(sp, targetId);
+            else if (t == KatanaTechnique.MAGATSU) luckytail.katanacraft.combat.MagatsuManager.tryStart(sp, targetId);
+            else if (t == KatanaTechnique.WATATSUMI) luckytail.katanacraft.combat.WatatsumiManager.tryStart(sp);     // 鞭の形態なら、そのまま伸ばす
+            if (t != KatanaTechnique.WATATSUMI && luckytail.katanacraft.item.KusarihebiItem.casting(sp)) luckytail.katanacraft.item.KusarihebiItem.retract(sp);
             return;
         }
         if (sp.hasEffect(luckytail.katanacraft.registry.ModEffects.DIVINITY.get())) return;
@@ -72,11 +77,23 @@ public class C2SUltimatePacket {
                     luckytail.katanacraft.combat.OugiCooldown.format(cd)), true);
             return;
         }
+        if (luckytail.katanacraft.combat.MizuchiFangManager.busy(sp)) return;       // 水の技を溜めている途中
+        // 奥義は、ほかの技で決まった数の星を使ってから
+        int need = KatanaSoul.ougiNeed(st, t), spent = KatanaSoul.spent(st);
+        if (spent < need) {
+            sp.displayClientMessage(net.minecraft.network.chat.Component.translatable("msg.katanacraft.ougi_spend",
+                    net.minecraft.network.chat.Component.translatable("technique.katanacraft." + t.id), need - spent, spent, need), true);
+            return;
+        }
         int starsBefore = KatanaSoul.stars(st);
         dispatch(sp, t);
+        // 鎖蛇が鞭の形態なら、刀に戻してから放つ（水蛟ノ匣・牙・息吹・慈雨・揺籃は刀を振らないので、そのまま）
+        if (t != KatanaTechnique.MIZUCHI && t != KatanaTechnique.MIZUCHI_FANG && t != KatanaTechnique.MIZUCHI_BREATH && t != KatanaTechnique.MIZUCHI_RAIN && t != KatanaTechnique.MIZUCHI_CRADLE && (KatanaSoul.stars(sp.getMainHandItem()) < starsBefore || luckytail.katanacraft.item.KusarihebiItem.casting(sp)))
+            luckytail.katanacraft.item.KusarihebiItem.retract(sp);
         // 放てた（星が減った・奥義が始まった）なら、クールタイムを始める
         if (t.isOugi() && (KatanaSoul.stars(sp.getMainHandItem()) < starsBefore || UltimateManager.isCasting(sp))) {
             luckytail.katanacraft.combat.OugiCooldown.start(sp, t);
+            KatanaSoul.setSpent(sp.getMainHandItem(), 0);
         }
     }
 
@@ -93,5 +110,12 @@ public class C2SUltimatePacket {
         else if (t == KatanaTechnique.YOMIYAIBA) luckytail.katanacraft.combat.MeishiTechs.tryYomiyaiba(sp);
         else if (t == KatanaTechnique.YOMIGUMO) luckytail.katanacraft.combat.MeishiTechs.tryYomigumo(sp);
         else if (t == KatanaTechnique.GETSURIN) luckytail.katanacraft.combat.MeishiTechs.tryGetsurin(sp);
+        else if (t == KatanaTechnique.MIZUCHI_FANG) luckytail.katanacraft.combat.MizuchiFangManager.tryStart(sp);
+        else if (t == KatanaTechnique.MIZUCHI_BREATH) luckytail.katanacraft.combat.MizuchiBreathManager.tryStart(sp);
+        else if (t == KatanaTechnique.MIZUCHI_RAIN) luckytail.katanacraft.combat.MizuchiRainManager.tryStart(sp);
+        else if (t == KatanaTechnique.MIZUCHI_CRADLE) luckytail.katanacraft.combat.MizuchiCradleManager.tryStart(sp);
+        else if (t == KatanaTechnique.TAMAGUI) luckytail.katanacraft.combat.TamaguiManager.tryStart(sp);
+        else if (t == KatanaTechnique.MIZUCHI) luckytail.katanacraft.combat.MizuchiManager.tryStart(sp);
+        else if (t == KatanaTechnique.YOMIGAERI) luckytail.katanacraft.combat.YomigaeriManager.tryStart(sp);
     }
 }

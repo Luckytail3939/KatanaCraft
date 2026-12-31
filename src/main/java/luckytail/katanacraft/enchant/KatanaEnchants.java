@@ -56,6 +56,8 @@ public final class KatanaEnchants {
 
     /** 星還り: 星を使った直後に呼ぶ。35% の確率で、レベルの数（使った数まで）の星が戻る */
     public static void refundStars(ServerPlayer p, ItemStack st, int spent) {
+        // 使った星を数える（奥義を放つ条件。奥義の時は、放った後に C2SUltimatePacket が 0 に戻す）
+        if (spent > 0) KatanaSoul.setSpent(st, KatanaSoul.spent(st) + spent);
         int lv = level(STAR_RETURN, st);
         if (lv <= 0 || spent <= 0 || p.getRandom().nextFloat() >= 0.35F) return;
         int back = Math.min(lv, spent);

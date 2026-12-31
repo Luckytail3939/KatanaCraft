@@ -16,7 +16,7 @@ import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
 
 /**
- * 帯刀: 刀を手に持っているが抜いていない間、利き手と逆側の腰に鞘ごと差して描く。
+ * 帯刀: 利き手と逆側の腰に刀を差して描く。抜いている間は鞘だけを描く。
  * 柄が前、鞘尻（こじり）が後ろ、刃を上に向けた侍の差し方。
  *
  * 位置や角度を調整したいときは下の定数をいじる（単位: 1 = 1ピクセル = 1/16ブロック）。
@@ -46,11 +46,15 @@ public class KatanaHipLayer extends RenderLayer<AbstractClientPlayer, PlayerMode
                        float limbSwing, float limbSwingAmount, float partialTick, float ageInTicks,
                        float netHeadYaw, float headPitch) {
         ItemStack stack = player.getMainHandItem();
+        ItemStack away = luckytail.katanacraft.client.goku.GokuClient.awaySword(player); // 極磁雷葬: 刀が手から離れている間も、鞘は腰に残す
+        if (!away.isEmpty()) stack = away;
         if (!(stack.getItem() instanceof KatanaItem katana)) return;
-        if (player.isInvisible() || ClientDrawState.isDrawn(player)) return; // 抜刀中は手に持つ
+        if (player.isInvisible()) return;
+        // 抜刀中は刀を手に持つので、腰には鞘だけを残す（左手で握る・納める動きと合わせる）
+        boolean drawn = !away.isEmpty() || ClientDrawState.isDrawn(player);
 
         Minecraft mc = Minecraft.getInstance();
-        BakedModel model = mc.getModelManager().getModel(katana.getHipModelLocation());
+        BakedModel model = mc.getModelManager().getModel(drawn ? katana.getSheathModelLocation() : katana.getHipModelLocation());
         if (model == null || model == mc.getModelManager().getMissingModel()) return;
 
         // 右利きなら左腰、左利きなら右腰（モデル空間では +X がプレイヤーの左）

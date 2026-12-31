@@ -67,7 +67,7 @@ public final class MeishiTechs {
     public static boolean canStart(ServerPlayer p, KatanaTechnique t) {
         ItemStack st = p.getMainHandItem();
         CombatState s = CombatManager.get(p);
-        return p.isAlive() && !p.isSpectator() && !UltimateManager.isBusy(p) && !busy(p)
+        return p.isAlive() && !p.isSpectator() && !UltimateManager.isBusy(p) && !busy(p) && !YomigaeriManager.busy(p)
                 && !JinraiManager.isActive(p) && !ChikuraiManager.isActive(p) && !RaikyoManager.isActive(p)
                 && st.getItem() instanceof KatanaItem && KatanaSoul.isActive(st, t)
                 && KatanaSoul.stars(st) >= t.starCost
@@ -75,7 +75,7 @@ public final class MeishiTechs {
                 && !p.hasEffect(ModEffects.GUARD_BREAK.get());
     }
 
-    private static void consume(ServerPlayer p, KatanaTechnique t) {
+    public static void consume(ServerPlayer p, KatanaTechnique t) {
         ItemStack st = p.getMainHandItem();
         KatanaSoul.setStars(st, KatanaSoul.stars(st) - t.starCost);
         luckytail.katanacraft.enchant.KatanaEnchants.refundStars(p, st, t.starCost);
@@ -89,7 +89,7 @@ public final class MeishiTechs {
         return GETSURIN.containsKey(p.getUUID());
     }
 
-    private static float baseDamage(ServerPlayer p) {
+    public static float baseDamage(ServerPlayer p) {
         return (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE) * KatanaStats.sharpnessMultiplier(p.getMainHandItem());
     }
 
@@ -101,7 +101,7 @@ public final class MeishiTechs {
         return e instanceof net.minecraft.world.entity.monster.Enemy || (e instanceof net.minecraft.world.entity.Mob m && m.getTarget() == p);
     }
 
-    private static void send(ServerPlayer p, S2CMeishiPacket pk) {
+    public static void send(ServerPlayer p, S2CMeishiPacket pk) {
         ModNetwork.CHANNEL.send(PacketDistributor.TRACKING_ENTITY_AND_SELF.with(() -> p), pk);
     }
 
@@ -114,7 +114,7 @@ public final class MeishiTechs {
 
     private static final List<Pending> PENDING = new ArrayList<>();
 
-    private static void later(ServerPlayer p, int ticks, java.util.function.Consumer<ServerPlayer> run) {
+    public static void later(ServerPlayer p, int ticks, java.util.function.Consumer<ServerPlayer> run) {
         PENDING.add(new Pending(p.getServer().getTickCount() + ticks, p.getUUID(), run));
     }
 
@@ -136,12 +136,22 @@ public final class MeishiTechs {
 
     // ================================================================== 黄泉刃（死の刃）
 
+    /** 三人称の体の動きを付ける（performMove の後に呼ぶと、そちらの動きの代わりになる） */
+    static void motion(ServerPlayer p, int which) {
+        send(p, new S2CMeishiPacket(S2CMeishiPacket.MOTION, p.getId(), which, p.getX(), p.getY(), p.getZ(), 0, 0));
+    }
+
     public static void tryYomiyaiba(ServerPlayer p) {
         if (!canStart(p, KatanaTechnique.YOMIYAIBA)) return;
+        if (YomigaeriManager.buffed(p)) {
+            YomigaeriManager.yomiyaibaEmpowered(p);
+            return;
+        }
         consume(p, KatanaTechnique.YOMIYAIBA);
         int level = KatanaSoul.level(p.getMainHandItem());
         // 居合の構え（溜め）→ 抜き打ちの瞬間に黒い斬撃が飛ぶ
         CombatManager.performMove(p, KatanaAction.HEAVY);
+        motion(p, S2CMeishiPacket.MOTION_YOMIYAIBA);
         sound(p, SoundEvents.SOUL_ESCAPE, 1.2F, 0.5F);
         sound(p, SoundEvents.WITHER_AMBIENT, 0.4F, 1.6F);
         for (int k = 1; k < 13; k += 3) later(p, k, pl -> pl.serverLevel().sendParticles(BLACK, pl.getX(), pl.getY(0.5), pl.getZ(), 6, 0.5, 0.6, 0.5, 0));
@@ -201,6 +211,7 @@ public final class MeishiTechs {
             sl.sendParticles(BLACK, x, p.getY() + 0.1, z, 8, 0.35, 0.02, 0.35, 0);
         }
         p.swing(InteractionHand.MAIN_HAND, true);
+        motion(p, S2CMeishiPacket.MOTION_YOMIGUMO);
         sound(p, SoundEvents.SOUL_ESCAPE, 1.4F, 0.4F);
         sound(p, SoundEvents.SPIDER_AMBIENT, 1.0F, 1.8F);
         sound(p, SoundEvents.SCULK_SHRIEKER_SHRIEK, 0.4F, 1.6F);
@@ -393,17 +404,30 @@ public final class MeishiTechs {
 
     private static final class Getsurin {
         final int level;
+        /** 奥義「冥糸・黄泉還り」の強化中: 脚が12本、月の輪が光波になって飛ぶ */
+        final boolean empowered;
         int ticks;
-        Getsurin(int level) { this.level = level; }
+        Getsurin(int level, boolean empowered) {
+            this.level = level;
+            this.empowered = empowered;
+        }
     }
+
+    /** 強化した月輪八脚の脚の数 */
+    public static final int GETSURIN_LEGS_EMPOWERED = 12;
 
     private static final Map<UUID, Getsurin> GETSURIN = new ConcurrentHashMap<>();
 
     public static void tryGetsurin(ServerPlayer p) {
         if (!canStart(p, KatanaTechnique.GETSURIN)) return;
         consume(p, KatanaTechnique.GETSURIN);
-        GETSURIN.put(p.getUUID(), new Getsurin(KatanaSoul.level(p.getMainHandItem())));
-        send(p, new S2CMeishiPacket(S2CMeishiPacket.GETSURIN_START, p.getId(), GETSURIN_TICKS, p.getX(), p.getY(), p.getZ(), 0, 0));
+        boolean emp = YomigaeriManager.buffed(p);
+        GETSURIN.put(p.getUUID(), new Getsurin(KatanaSoul.level(p.getMainHandItem()), emp));
+        send(p, new S2CMeishiPacket(S2CMeishiPacket.GETSURIN_START, p.getId(), GETSURIN_TICKS, p.getX(), p.getY(), p.getZ(), emp ? 1 : 0, p.getYRot()));
+        if (emp) {
+            sound(p, SoundEvents.WARDEN_ROAR, 0.6F, 1.6F);
+            sound(p, SoundEvents.SPIDER_AMBIENT, 1.5F, 0.3F);
+        }
         sound(p, SoundEvents.SPIDER_AMBIENT, 1.5F, 0.4F);
         sound(p, SoundEvents.SOUL_ESCAPE, 1.4F, 0.5F);
         sound(p, SoundEvents.WARDEN_HEARTBEAT, 1.0F, 1.4F);
@@ -424,6 +448,10 @@ public final class MeishiTechs {
         if (t == 6) {
             sound(p, SoundEvents.SPIDER_STEP, 1.5F, 0.4F);
             sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.2F, 0.4F);
+        }
+        if (g.empowered) {
+            tickGetsurinEmpowered(p, g, t);
+            return;
         }
         if (t >= 8 && t <= 38) {
             int n = t >= 20 ? 2 : 1;
@@ -453,6 +481,66 @@ public final class MeishiTechs {
             sound(p, SoundEvents.WITHER_SHOOT, 0.5F, 1.8F);
             sound(p, SoundEvents.ARMOR_EQUIP_IRON, 1.0F, 1.7F);
         }
+    }
+
+    /** 強化した月輪八脚: 12本の脚が月の輪を光波として撃ち出す（数も多い）。締めは全方位へ大きな月の輪 */
+    private static void tickGetsurinEmpowered(ServerPlayer p, Getsurin g, int t) {
+        ServerLevel sl = p.serverLevel();
+        RandomSource r = p.getRandom();
+        int legs = GETSURIN_LEGS_EMPOWERED;
+        if (t == 6) {
+            sound(p, SoundEvents.SPIDER_STEP, 1.5F, 0.3F);
+            sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.2F, 0.3F);
+        }
+        if (t >= 8 && t <= 38) {
+            int n = t >= 20 ? 3 : 2;
+            List<LivingEntity> foes = sl.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(28, 8, 28),
+                    e -> isFoe(p, e) && e.distanceToSqr(p) < 28 * 28);
+            for (int i = 0; i < n; i++) {
+                int leg = (t * 3 + i) % legs;
+                // 脚の先（背中の上）から撃ち出す
+                double la = Math.toRadians(p.getYRot()) + (leg < legs / 2 ? -1 : 1) * (0.35 + (leg % (legs / 2)) * 0.42);
+                Vec3 from = p.position().add(-Math.sin(la) * 1.6, 2.4 + r.nextDouble() * 0.8, Math.cos(la) * 1.6);
+                Vec3 dir;
+                if (!foes.isEmpty() && r.nextFloat() < 0.7F) {
+                    LivingEntity f = foes.get(r.nextInt(foes.size()));
+                    dir = f.position().add(0, f.getBbHeight() * 0.5, 0).subtract(from).normalize();
+                } else {
+                    double a = r.nextDouble() * Mth.TWO_PI;
+                    dir = new Vec3(Math.cos(a), -0.08 - r.nextDouble() * 0.12, Math.sin(a)).normalize();
+                }
+                float size = 1.1F + r.nextFloat() * 0.9F;
+                // 脚が振り抜く所（見た目）
+                Vec3 c = from.add(dir.scale(1.4));
+                send(p, new S2CMeishiPacket(S2CMeishiPacket.GETSURIN_SLASH, p.getId(), leg, c.x, c.y, c.z, (float) (r.nextDouble() * 360), size * 0.8F));
+                moonWave(p, g, from, dir, (float) (r.nextDouble() * 160 - 80), size, 1F);
+            }
+            if (t % 3 == 0) sl.playSound(null, p.getX(), p.getY(), p.getZ(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 0.8F, 0.9F + r.nextFloat() * 0.5F);
+        }
+        if (t == 40) {
+            // 締め: 大きな月の輪が全方位へ
+            for (int i = 0; i < legs; i++) {
+                double a = i * Mth.TWO_PI / legs;
+                Vec3 dir = new Vec3(Math.cos(a), 0, Math.sin(a));
+                moonWave(p, g, p.position().add(dir.scale(1.2)).add(0, 0.6, 0), dir, i % 2 == 0 ? 0F : 35F, 2.8F, 1.7F);
+            }
+            sound(p, SoundEvents.PLAYER_ATTACK_STRONG, 1.5F, 0.4F);
+            sound(p, SoundEvents.WITHER_SHOOT, 0.6F, 1.5F);
+            sound(p, SoundEvents.WARDEN_SONIC_BOOM, 0.5F, 1.6F);
+        }
+    }
+
+    /** 飛ぶ月の輪（光波） */
+    private static void moonWave(ServerPlayer p, Getsurin g, Vec3 from, Vec3 dir, float roll, float size, float mult) {
+        SlashWaveEntity w = new SlashWaveEntity(ModEntities.SLASH_WAVE.get(), p.level());
+        w.setOwner(p);
+        w.setDamage((baseDamage(p) * 0.5F + 0.7F * g.level) * mult);
+        w.setWaveScale(size);
+        w.setStyle(SlashWaveEntity.STYLE_MOON);
+        w.setRoll(roll);
+        w.setPos(from.x, from.y - 0.6 * size, from.z);
+        w.setDeltaMovement(dir.scale(SlashWaveEntity.SPEED * 0.7));
+        p.level().addFreshEntity(w);
     }
 
     /** 月の輪の斬撃 1つ */

@@ -20,6 +20,8 @@ import org.joml.Matrix4f;
 public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/entity/slash_wave.png");
     private static final ResourceLocation TEXTURE_DARK = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/entity/slash_wave_dark.png");
+    private static final ResourceLocation TEXTURE_CRIMSON = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/entity/slash_wave_crimson.png");
+    private static final ResourceLocation TEXTURE_MOON = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/entity/slash_wave_moon.png");
 
     public SlashWaveRenderer(EntityRendererProvider.Context context) {
         super(context);
@@ -28,7 +30,7 @@ public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
     @Override
     public void render(SlashWaveEntity entity, float entityYaw, float partialTick, PoseStack pose,
                        MultiBufferSource buffers, int packedLight) {
-        float age = (entity.tickCount + partialTick) / SlashWaveEntity.LIFETIME;
+        float age = (entity.tickCount + partialTick) / entity.lifetime();
         float alpha = Mth.clamp(1F - age * age, 0F, 1F);
         float grow = 1F + age * 0.6F;
 
@@ -48,9 +50,14 @@ public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
         }
         pose.mulPose(Axis.YP.rotationDegrees(-yaw));
         pose.mulPose(Axis.XP.rotationDegrees(pitch));
+        // 進む向きを軸に傾ける（月の輪）
+        if (entity.getRoll() != 0F) pose.mulPose(Axis.ZP.rotationDegrees(entity.getRoll()));
         pose.scale(grow * sc, 1F, grow * sc);
 
-        VertexConsumer vc = buffers.getBuffer(entity.isDark() ? RenderType.entityTranslucent(TEXTURE_DARK)
+        int style = entity.getStyle();
+        VertexConsumer vc = buffers.getBuffer(style == SlashWaveEntity.STYLE_CRIMSON ? RenderType.entityTranslucentEmissive(TEXTURE_CRIMSON)
+                : style == SlashWaveEntity.STYLE_MOON ? RenderType.entityTranslucentEmissive(TEXTURE_MOON)
+                : entity.isDark() ? RenderType.entityTranslucent(TEXTURE_DARK)
                 : RenderType.entityTranslucentEmissive(TEXTURE));
         PoseStack.Pose last = pose.last();
         Matrix4f m = last.pose();
@@ -86,6 +93,8 @@ public class SlashWaveRenderer extends EntityRenderer<SlashWaveEntity> {
 
     @Override
     public ResourceLocation getTextureLocation(SlashWaveEntity entity) {
-        return entity.isDark() ? TEXTURE_DARK : TEXTURE;
+        int style = entity.getStyle();
+        return style == SlashWaveEntity.STYLE_CRIMSON ? TEXTURE_CRIMSON : style == SlashWaveEntity.STYLE_MOON ? TEXTURE_MOON
+                : entity.isDark() ? TEXTURE_DARK : TEXTURE;
     }
 }

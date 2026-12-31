@@ -1,0 +1,7 @@
+newmtl shiden_sword_obj
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/shiden_sword_obj
+
+newmtl shiden_saya_obj
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/shiden_saya_obj

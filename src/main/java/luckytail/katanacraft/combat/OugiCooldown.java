@@ -51,6 +51,13 @@ public final class OugiCooldown {
         sync(p);
     }
 
+    /** クールタイムをすべて消す（コマンド用） */
+    public static void reset(ServerPlayer p) {
+        CompoundTag cd = tag(p);
+        for (KatanaTechnique t : KatanaTechnique.values()) cd.remove(t.id);
+        sync(p);
+    }
+
     public static void sync(ServerPlayer p) {
         KatanaTechnique[] all = KatanaTechnique.values();
         int[] rem = new int[all.length];

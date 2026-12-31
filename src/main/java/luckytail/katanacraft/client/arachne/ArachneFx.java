@@ -33,6 +33,9 @@ public final class ArachneFx {
     private record Warn(int shape, Vec3 at, float yaw, float a, float b, float start, int dur) {}
 
     private static final List<Warn> WARNS = new ArrayList<>();
+    private static final boolean DH = net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons");
+    /** 下塗り（光でなく、ふつうの半透明の色）を描いている間 */
+    private static boolean base;
 
 
     public static void handle(S2CArachneWarnPacket p) {
@@ -61,9 +64,20 @@ public final class ArachneFx {
         PoseStack ps = event.getPoseStack();
         MultiBufferSource.BufferSource buf = mc.renderBuffers().bufferSource();
         ArachneCrackFx.render(ps, buf, cam, now);   // 地面の割れ（先に描く）
-        VertexConsumer vc = buf.getBuffer(FxTypes.GLOW);
+        // 影MOD・DH: 明るい地面では足し合わせる光が見えにくいので、先に濃い赤紫を塗っておく
+        if (event instanceof luckytail.katanacraft.client.ShaderCompat.Replay || DH) {
+            VertexConsumer under = buf.getBuffer(FxTypes.GROUND);
+            base = true;
+            try {
+                for (Warn w : WARNS) draw(ps, under, cam, w, now);
+            } finally {
+                base = false;
+            }
+            buf.endBatch(FxTypes.GROUND);
+        }
+        VertexConsumer vc = buf.getBuffer(FxTypes.GROUND_GLOW);
         for (Warn w : WARNS) draw(ps, vc, cam, w, now);
-        buf.endBatch(FxTypes.GLOW);
+        buf.endBatch(FxTypes.GROUND_GLOW);
     }
 
     private static void draw(PoseStack ps, VertexConsumer vc, Vec3 cam, Warn w, float now) {
@@ -115,7 +129,8 @@ public final class ArachneFx {
     }
 
     private static void v(Matrix4f m, VertexConsumer vc, float x, float z, float r, float g, float b, float a) {
-        vc.vertex(m, x, 0, z).color(r, g, b, a).endVertex();
+        if (base) vc.vertex(m, x, 0, z).color(r * 0.6F, g * 0.25F, b * 0.55F, Math.min(0.8F, a * 1.7F)).endVertex();
+        else vc.vertex(m, x, 0, z).color(r, g, b, a).endVertex();
     }
 
     /** 円盤: 中心の濃さ ac から、縁の濃さ ae へ */

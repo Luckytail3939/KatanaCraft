@@ -51,13 +51,26 @@
           }
         ]
       }
+    },
+    "has_kusarihebi": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": {
+        "items": [
+          {
+            "items": [
+              "katanacraft:kusarihebi"
+            ]
+          }
+        ]
+      }
     }
   },
   "requirements": [
     [
       "has_uchigatana",
       "has_shiden",
-      "has_meishi"
+      "has_meishi",
+      "has_kusarihebi"
     ]
   ]
 }

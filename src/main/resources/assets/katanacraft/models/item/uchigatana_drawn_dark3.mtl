@@ -1,0 +1,8 @@
+newmtl blade
+Kd 1.0 1.0 1.0
+Ka 1.0 1.0 1.0
+map_Kd katanacraft:item/uchigatana_sword_dark3
+
+newmtl rest
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/uchigatana_sword_obj

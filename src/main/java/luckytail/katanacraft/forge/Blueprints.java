@@ -96,7 +96,7 @@ public final class Blueprints {
     }
 
     private static final List<Supplier<Item>> IRON = any(() -> Items.IRON_INGOT);
-    private static final List<Supplier<Item>> TAMA = any(ModItems.TAMAHAGANE::get, ModItems.SHIDEN_TAMAHAGANE::get, ModItems.MEISHI_TAMAHAGANE::get);
+    private static final List<Supplier<Item>> TAMA = any(ModItems.TAMAHAGANE::get, ModItems.SHIDEN_TAMAHAGANE::get, ModItems.MEISHI_TAMAHAGANE::get, ModItems.KUSARI_TAMAHAGANE::get);
 
     // ---- 部品 ----
     public static final Blueprint IRON_ROD = new Blueprint("iron_rod", Kind.FORGE, ModItems.IRON_ROD, 1,
@@ -120,6 +120,11 @@ public final class Blueprints {
     public static final Blueprint MEISHI_TAMAHAGANE = new Blueprint("meishi_tamahagane", Kind.SMELT, ModItems.MEISHI_TAMAHAGANE, 1,
             new String[] {"SMS", "CMC", "SMS"}, Map.of('S', any(ModItems.IRON_SAND::get), 'C', any(() -> Items.CHARCOAL), 'M', any(ModItems.MEISHI_SILK::get)),
             1350, 1400, 1480, 0, 400, false, true, new float[0][]);
+
+    /** 蛇牙の玉鋼: ヒュドラの牙を砂鉄と溶かす。牙が硬いので、やや高めの温度 */
+    public static final Blueprint KUSARI_TAMAHAGANE = new Blueprint("kusari_tamahagane", Kind.SMELT, ModItems.KUSARI_TAMAHAGANE, 1,
+            new String[] {"SFS", "C C", "SFS"}, Map.of('S', any(ModItems.IRON_SAND::get), 'C', any(() -> Items.CHARCOAL), 'F', any(ModItems.HYDRA_FANG::get)),
+            1400, 1480, 1560, 0, 400, false, true, new float[0][]);
 
     // ---- 刀の鍛錬 ----
     /** 皮鉄: 玉鋼2つを折り返す。高炭素なので鍛接は低め 1200〜1300℃。目安10〜15回で炭素0.6〜0.7% */
@@ -175,7 +180,7 @@ public final class Blueprints {
             1150, 1200, 1300, 0, 0, false, true, circle(8, 8, 4F, 6));
 
     public static final List<Blueprint> ALL = List.of(IRON_ROD, COPPER_WIRE, TAMAHAGANE, SHIDEN_TAMAHAGANE,
-            KAWAGANE, SHINGANE, KOBUSE, SUNOBE, TSUCHIOKI, YAKIIRE, ARATOGI, TSUBA, REFORGE, MEISHI_TAMAHAGANE);
+            KAWAGANE, SHINGANE, KOBUSE, SUNOBE, TSUCHIOKI, YAKIIRE, ARATOGI, TSUBA, REFORGE, MEISHI_TAMAHAGANE, KUSARI_TAMAHAGANE);
 
     @Nullable
     public static Blueprint get(int index) {

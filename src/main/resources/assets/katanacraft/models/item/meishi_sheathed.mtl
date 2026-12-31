@@ -1,0 +1,7 @@
+newmtl meishi_sword_obj
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/meishi_sword_obj
+
+newmtl meishi_saya_obj
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/meishi_saya_obj

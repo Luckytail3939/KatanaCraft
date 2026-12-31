@@ -1,0 +1,34 @@
+{
+  "variants": {
+    "facing=north,part=head": {
+      "model": "katanacraft:block/sarcophagus_head"
+    },
+    "facing=north,part=foot": {
+      "model": "katanacraft:block/sarcophagus_foot"
+    },
+    "facing=east,part=head": {
+      "model": "katanacraft:block/sarcophagus_head",
+      "y": 90
+    },
+    "facing=east,part=foot": {
+      "model": "katanacraft:block/sarcophagus_foot",
+      "y": 90
+    },
+    "facing=south,part=head": {
+      "model": "katanacraft:block/sarcophagus_head",
+      "y": 180
+    },
+    "facing=south,part=foot": {
+      "model": "katanacraft:block/sarcophagus_foot",
+      "y": 180
+    },
+    "facing=west,part=head": {
+      "model": "katanacraft:block/sarcophagus_head",
+      "y": 270
+    },
+    "facing=west,part=foot": {
+      "model": "katanacraft:block/sarcophagus_foot",
+      "y": 270
+    }
+  }
+}

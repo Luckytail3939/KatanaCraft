@@ -37,13 +37,29 @@ public final class AttackHelper {
      * @return 命中数
      */
     public static int slash(ServerPlayer p, double range, double arcDeg, float mult, float kb) {
+        int hits = strike(p, range, arcDeg, mult, kb, false, null);
+        p.swing(InteractionHand.MAIN_HAND, true);
+        return hits;
+    }
+
+    /**
+     * 鞭の判定（鎖蛇）: 扇形の斬撃と同じ。ただし壁の向こうには届かず、高低差に少し強い。腕を振る動きは出さない。
+     * @param onHit 当たった敵ごとに呼ぶ
+     */
+    public static int whip(ServerPlayer p, double range, double arcDeg, float mult, float kb, java.util.function.Consumer<LivingEntity> onHit) {
+        return strike(p, range, arcDeg, mult, kb, true, onHit);
+    }
+
+    private static int strike(ServerPlayer p, double range, double arcDeg, float mult, float kb, boolean whip,
+                              @javax.annotation.Nullable java.util.function.Consumer<LivingEntity> onHit) {
         ServerLevel level = p.serverLevel();
+        range += YomigaeriManager.reachBonus(p);   // 奥義「冥糸・黄泉還り」の大太刀
         Vec3 look = flatLook(p);
         ItemStack stack = p.getMainHandItem();
         float base = (float) p.getAttributeValue(Attributes.ATTACK_DAMAGE);
         double cosHalf = Math.cos(Math.toRadians(arcDeg / 2.0));
         int fire = EnchantmentHelper.getFireAspect(p);
-        AABB box = p.getBoundingBox().inflate(range, 1.0, range);
+        AABB box = p.getBoundingBox().inflate(range, whip ? 1.6 : 1.0, range);
         // 頭上を飛ぶ大きな鳥（フレースヴェルグ）は、少し高い所まで届く
         AABB tall = p.getBoundingBox().inflate(range, 3.5, range);
 
@@ -56,7 +72,8 @@ public final class AttackHelper {
             Vec3 flat = new Vec3(to.x, 0, to.z);
             double dist = flat.length();
             if (dist - e.getBbWidth() / 2.0 > range) continue;
-            if (arcDeg < 360 && dist > 0.6 && flat.normalize().dot(look) < cosHalf) continue;
+            if (whip ? !inWhip(flat, dist, e.getBbWidth() / 2.0, look, cosHalf, arcDeg) : arcDeg < 360 && dist > 0.6 && flat.normalize().dot(look) < cosHalf) continue;
+            if (whip && !p.hasLineOfSight(e)) continue;
 
             float dmg = base * mult * KatanaStats.sharpnessMultiplier(stack) // 切れ味
                     + EnchantmentHelper.getDamageBonus(stack, e.getMobType()) * Math.min(1F, mult);
@@ -68,6 +85,7 @@ public final class AttackHelper {
                 }
                 if (fire > 0) e.setSecondsOnFire(fire * 4);
                 EnchantmentHelper.doPostDamageEffects(p, e);
+                if (onHit != null) onHit.accept(e);
                 level.sendParticles(ParticleTypes.CRIT, e.getX(), e.getY(0.6), e.getZ(), 8, 0.2, 0.2, 0.2, 0.3);
             }
         }
@@ -89,8 +107,17 @@ public final class AttackHelper {
             CombatManager.addUltGauge(p, hits * CombatManager.ULT_PER_HIT);
             luckytail.katanacraft.soul.SoulEvents.damageKatana(p, stack, 1); // 耐久が尽きると「折れた刀」になる
         }
-        p.swing(InteractionHand.MAIN_HAND, true);
         return hits;
+    }
+
+    /** 鞭の届く範囲か。狭い扇（叩きつけ）は、近くでも鞭の幅の分は当たる */
+    private static boolean inWhip(Vec3 flat, double dist, double half, Vec3 look, double cosHalf, double arcDeg) {
+        double along = flat.dot(look);
+        if (arcDeg < 90) {
+            double side = Math.sqrt(Math.max(0, dist * dist - along * along));
+            return along > -half && side <= 0.8 + half;
+        }
+        return dist < 0.6 + half || along / dist >= cosHalf;
     }
 
     /** 正面に剣閃パーティクル */

@@ -72,6 +72,18 @@ public final class Smithing {
         return n == 0 ? 0 : sum / n;
     }
 
+    /** 鎖蛇になるか: 蛇牙の玉鋼を使ったか、鎖蛇の鋼をふつうの玉鋼で打っている */
+    public static boolean anyKusari(Blueprints.Blueprint bp, Container inv, int offset) {
+        boolean steel = false, other = false;
+        for (int i = 0; i < 9; i++) {
+            ItemStack s = inv.getItem(offset + i);
+            if (s.is(ModItems.KUSARI_TAMAHAGANE.get())) return true;
+            if (SteelData.isKusari(s)) steel = true;
+            if (s.is(ModItems.MEISHI_TAMAHAGANE.get()) || s.is(ModItems.SHIDEN_TAMAHAGANE.get())) other = true;
+        }
+        return steel && !other;
+    }
+
     public static boolean anyMeishi(Blueprints.Blueprint bp, Container inv, int offset) {
         for (int i = 0; i < 9; i++) {
             ItemStack s = inv.getItem(offset + i);
@@ -143,11 +155,12 @@ public final class Smithing {
         s.putInt("Impurity", Mth.clamp(100 - purity, 0, 100));
         if (bp == Blueprints.SHIDEN_TAMAHAGANE) s.putBoolean("Shiden", true);
         if (bp == Blueprints.MEISHI_TAMAHAGANE) s.putBoolean("Meishi", true);
+        if (bp == Blueprints.KUSARI_TAMAHAGANE) s.putBoolean("Kusari", true);
     }
 
     /** 皮鉄・心鉄（折り返しの仕上げ） */
     public static void folded(ItemStack out, Blueprints.Blueprint bp, float carbon, float impurity, int folds, float hitAvg, boolean shiden,
-                              boolean meishi, ItemStack broken) {
+                              boolean meishi, boolean kusari, ItemStack broken) {
         FoldTarget t = foldTarget(bp);
         float carbonScore = bandScore(carbon, t.carbonMin(), t.carbonMax(), 30F);
         float foldScore = bandScore(folds, t.foldMin(), t.foldMax(), 4F);
@@ -157,14 +170,17 @@ public final class Smithing {
         s.putInt("Carbon", Math.max(0, Math.round(carbon)));
         s.putInt("Impurity", Mth.clamp(Math.round(impurity), 0, 100));
         s.putInt("Folds", folds);
-        if (meishi) s.putBoolean("Meishi", true);
+        if (kusari) {
+            s.putBoolean("Kusari", true);
+            if (SteelData.keepsFittings(broken)) s.putBoolean("KusariFit", true);
+        } else if (meishi) s.putBoolean("Meishi", true);
         else if (shiden) s.putBoolean("Shiden", true); // 冥糸の糸を混ぜると冥糸になる（紫電の雷は特性として受け継ぐ）
         // 再鍛造: 折れた刀の魂を、出来栄えに応じた割合で受け継ぐ（会得した技はすべて、特性は出来栄えに応じて）
         if (!broken.isEmpty() && KatanaSoul.has(broken)) {
             net.minecraft.world.item.Item from = broken.hasTag() && broken.getTag().contains("From")
                     ? net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(
                     net.minecraft.resources.ResourceLocation.tryParse(broken.getTag().getString("From"))) : null;
-            luckytail.katanacraft.soul.KatanaTrait own = meishi ? luckytail.katanacraft.soul.KatanaTrait.SOUL_BIND
+            luckytail.katanacraft.soul.KatanaTrait own = kusari ? luckytail.katanacraft.soul.KatanaTrait.SERPENT : meishi ? luckytail.katanacraft.soul.KatanaTrait.SOUL_BIND
                     : shiden ? luckytail.katanacraft.soul.KatanaTrait.RAIDEN : null;
             s.put(KatanaSoul.TAG, KatanaSoul.reforged(KatanaSoul.get(broken), ForgedPartItem.getQuality(out), from, own));
         }
@@ -184,6 +200,8 @@ public final class Smithing {
             s.putInt("CoreFolds", SteelData.getInt(sh, "Folds", 0));
             if (SteelData.isShiden(k)) s.putBoolean("Shiden", true);
             if (SteelData.isMeishi(k)) s.putBoolean("Meishi", true);
+            if (SteelData.isKusari(k)) s.putBoolean("Kusari", true);
+            if (SteelData.keepsFittings(k)) s.putBoolean("KusariFit", true);
             if (SteelData.get(k).contains(KatanaSoul.TAG)) s.put(KatanaSoul.TAG, SteelData.get(k).getCompound(KatanaSoul.TAG).copy());
             s.putInt("Forge", Math.round(hitAvg * 50F + kq * 0.25F + sq * 0.25F));
             ForgedPartItem.setQuality(out, Math.round((kq + sq + hitAvg * 100F) / 3F));

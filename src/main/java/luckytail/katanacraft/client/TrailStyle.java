@@ -15,7 +15,11 @@ public record TrailStyle(float[] core, float[] glow, boolean dark) {
     public static final TrailStyle UCHIGATANA = new TrailStyle(new float[] {0.82F, 0.82F, 0.86F}, new float[] {0.42F, 0.42F, 0.47F}, false);
     public static final TrailStyle MEISHI = new TrailStyle(new float[] {0.02F, 0.01F, 0.03F}, new float[] {0.10F, 0.04F, 0.14F}, true);
 
+    /** 鎖蛇: 青みのある鋼色 */
+    public static final TrailStyle KUSARIHEBI = new TrailStyle(new float[] {0.78F, 0.84F, 0.92F}, new float[] {0.26F, 0.36F, 0.56F}, false);
+
     public static TrailStyle of(ItemStack stack) {
+        if (stack.getItem() instanceof luckytail.katanacraft.item.KusarihebiItem) return KUSARIHEBI;
         if (stack.getItem() instanceof MeishiItem) return MEISHI;
         if (stack.getItem() instanceof UchigatanaItem) return UCHIGATANA;
         return SHIDEN;

@@ -69,6 +69,8 @@ public class FpRenderer extends GeoObjectRenderer<FpViewmodel> implements softwa
                 RenderUtils.prepMatrixForBone(poseStack, bone);
                 RenderUtils.translateToPivotPoint(poseStack, bone);
                 if ("katana".equals(n) && FpViewmodel.trailAllowed()) FpTrail.record(poseStack.last().pose(), (float) FpPlayer.now());
+                if ("katana".equals(n) && FpViewmodel.whipView) luckytail.katanacraft.client.kusari.KusariClient.renderFp(
+                        new Matrix4f(poseStack.last().pose()).translate(-GRIP_X / 16F, -GRIP_Y / 16F, -GRIP_Z / 16F), stack, bufferSource, light);
                 poseStack.translate(-(GRIP_X - 8F) / 16F, -(GRIP_Y - 8F) / 16F, -(GRIP_Z - 8F) / 16F);
                 mc.getItemRenderer().render(stack, ItemDisplayContext.NONE, false, poseStack, bufferSource, light,
                         OverlayTexture.NO_OVERLAY, m);

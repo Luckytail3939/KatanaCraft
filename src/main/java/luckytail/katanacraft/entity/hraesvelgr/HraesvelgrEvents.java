@@ -15,5 +15,7 @@ public final class HraesvelgrEvents {
     public static void onAttributes(EntityAttributeCreationEvent event) {
         event.put(ModEntities.HRAESVELGR.get(), HraesvelgrEntity.createAttributes().build());
         event.put(ModEntities.HYDRA.get(), luckytail.katanacraft.entity.hydra.HydraEntity.createAttributes().build());
+        event.put(ModEntities.CHARON.get(), luckytail.katanacraft.entity.charon.CharonEntity.createAttributes().build());
+        event.put(ModEntities.CHARON_TURRET.get(), luckytail.katanacraft.entity.charon.CharonTurret.createAttributes().build());
     }
 }

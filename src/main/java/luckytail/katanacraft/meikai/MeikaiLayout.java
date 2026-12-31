@@ -20,6 +20,23 @@ public final class MeikaiLayout {
     public static final double MOON_Y = 1000, MOON_R = 600;
     /** ワールドの高さ（0 〜 512） */
     public static final int TOP = 512;
+    /**
+     * 天井の霧（大穴の上の開いた所）: CEIL_FOG_Y0 から濃くなり、CEIL_FOG_Y1 でまったく見えなくなる。
+     * CEIL_LOST_Y より上へ行くと（真っ白で上下もわからない中で）迷い、霧の下へ移され、下へ向かって出てくる（MeikaiTravel）。
+     */
+    public static final int CEIL_FOG_Y0 = 385, CEIL_FOG_Y1 = 420, CEIL_LOST_Y = 422;
+    /** 天井の霧の雲の層の高さ（いつも見えている。切れ間から月がのぞく） */
+    public static final int[] CEIL_LAYERS = {392, 401, 412, 426};
+
+    /** 天井の霧の濃さ（0..1）。大穴の上の、天井が開いている所だけ */
+    public static double ceilingFog(double x, double y, double z) {
+        if (y <= CEIL_FOG_Y0) return 0;
+        double r = Math.sqrt(x * x + z * z);
+        double open = holeRadius(Math.atan2(z, x)) + 90;
+        if (r > open + 60) return 0;
+        double edge = Math.min(1, Math.max(0, (open + 60 - r) / 60));
+        return Math.min(1, (y - CEIL_FOG_Y0) / (CEIL_FOG_Y1 - CEIL_FOG_Y0)) * edge;
+    }
 
     public static double holeRadius(double ang) {
         return R_HOLE + 120 * Math.sin(3 * ang + 0.7) + 70 * Math.sin(5 * ang + 2.1) + 45 * Math.sin(8 * ang + 4.0)
@@ -223,5 +240,22 @@ public final class MeikaiLayout {
             if (dx * dx + dz * dz <= range * range) out.add(p);
         }
         return out;
+    }
+
+    /** 雲海の形に使う、0..1 のなめらかなノイズ */
+    public static double vnoiseClouds(double x, double z, int s) {
+        int ix = (int) Math.floor(x), iz = (int) Math.floor(z);
+        double fx = x - ix, fz = z - iz;
+        fx = fx * fx * (3 - 2 * fx);
+        fz = fz * fz * (3 - 2 * fz);
+        double a = cHash(ix, iz, s), b = cHash(ix + 1, iz, s), c = cHash(ix, iz + 1, s), d = cHash(ix + 1, iz + 1, s);
+        return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fz;
+    }
+
+    private static double cHash(int x, int z, int s) {
+        long h = x * 374761393L + z * 668265263L + s * 2147483647L;
+        h = (h ^ (h >>> 13)) * 1274126177L;
+        h ^= h >>> 16;
+        return (h & 0xffffff) / (double) 0xffffff;
     }
 }

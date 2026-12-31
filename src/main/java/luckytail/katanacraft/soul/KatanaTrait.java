@@ -15,7 +15,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * 刀の特性。刀そのものが生まれつき持つもの（紫電 = 雷、冥糸 = 魂縛り）と、
+ * 刀の特性。刀そのものが生まれつき持つもの（紫電 = 雷、冥糸 = 魂縛り、鎖蛇 = 水蛇）と、
  * 再鍛造で元の刀から受け継いだもの（魂の "Traits"）がある。
  *
  *  受け継げる数は再鍛造の出来栄えで決まる: 50以上で1つ、70以上で2つ、85以上で3つ。
@@ -27,7 +27,9 @@ public enum KatanaTrait {
     /** 雷: 紫電の力。紫電の技を会得できる */
     RAIDEN("raiden"),
     /** 魂縛り: 相手の魂を縛り、防御を無視した追加ダメージを与える。霊体にも届く */
-    SOUL_BIND("soul_bind");
+    SOUL_BIND("soul_bind"),
+    /** 水蛇: ヒュドラの水と毒を操る。鎖蛇の技を会得できる */
+    SERPENT("serpent");
 
     public final String id;
 
@@ -54,6 +56,7 @@ public enum KatanaTrait {
     public static KatanaTrait intrinsic(Item item) {
         if (item instanceof ShidenItem) return RAIDEN;
         if (item instanceof MeishiItem) return SOUL_BIND;
+        if (item instanceof luckytail.katanacraft.item.KusarihebiItem) return SERPENT;
         return null;
     }
 

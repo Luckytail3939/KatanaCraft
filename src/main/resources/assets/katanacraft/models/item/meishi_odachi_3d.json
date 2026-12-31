@@ -1,0 +1,65 @@
+{
+  "loader": "forge:obj",
+  "model": "katanacraft:models/item/meishi_odachi.obj",
+  "flip_v": true,
+  "automatic_culling": false,
+  "shade_quads": true,
+  "emissive_ambient": true,
+  "textures": {
+    "particle": "katanacraft:item/meishi_odachi"
+  },
+  "display": {
+    "thirdperson_righthand": {
+      "translation": [
+        0,
+        -0.5,
+        0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        -30,
+        0,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        -30,
+        0,
+        0
+      ]
+    },
+    "gui": {
+      "rotation": [
+        -90,
+        -47.75,
+        -90
+      ],
+      "translation": [
+        -4,
+        -5.25,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        -90,
+        45,
+        90
+      ],
+      "translation": [
+        4.75,
+        -6.5,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "translation": [
+        0,
+        -0.5,
+        0
+      ]
+    }
+  }
+}

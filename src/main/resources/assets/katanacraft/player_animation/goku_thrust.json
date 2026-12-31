@@ -58,7 +58,7 @@
     "easing": "INOUTSINE",
     "turn": 0,
     "rightItem": {
-     "pitch": 92.0
+     "pitch": -92.0
     }
    },
    {
@@ -146,7 +146,7 @@
     "easing": "INOUTSINE",
     "turn": 0,
     "rightItem": {
-     "pitch": 92.0
+     "pitch": -92.0
     }
    },
    {

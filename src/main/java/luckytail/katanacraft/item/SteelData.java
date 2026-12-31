@@ -47,6 +47,16 @@ public final class SteelData {
         return get(stack).getBoolean("Meishi");
     }
 
+    /** 鎖蛇の素材か（ヒュドラの牙を混ぜた玉鋼から） */
+    public static boolean isKusari(ItemStack stack) {
+        return get(stack).getBoolean("Kusari");
+    }
+
+    /** 前の鎖蛇の鱗・毒袋・鎖が残っているか（折れた鎖蛇を打ち直した刀身は、組む時に新しいものが要らない） */
+    public static boolean keepsFittings(ItemStack stack) {
+        return get(stack).getBoolean("KusariFit");
+    }
+
     public static boolean isShiden(ItemStack stack) {
         return get(stack).getBoolean("Shiden");
     }

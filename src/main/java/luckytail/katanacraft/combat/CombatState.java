@@ -16,6 +16,7 @@ public class CombatState {
     public int lastGuardPressTick = -9999;
     public int guardCount;           // 連続通常ガード回数
     public int lastGuardHitTick = -9999;
+    public boolean guardPose;        // 構えていると、まわりのプレイヤーに知らせてあるか
 
     // モーション
     public KatanaAction action;

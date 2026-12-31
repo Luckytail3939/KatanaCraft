@@ -76,6 +76,24 @@ public abstract class KatanaItem extends SwordItem {
         return getArtDuration() - 4;
     }
 
+    /** 刀の状態（鎖蛇の鞭など）で固有技が変わる刀は、下の 3 つを上書きする */
+    public int getArtDuration(ItemStack stack) {
+        return getArtDuration();
+    }
+
+    public int getArtDrawTick(ItemStack stack) {
+        return getArtDrawTick();
+    }
+
+    public int getArtSheatheTick(ItemStack stack) {
+        return getArtSheatheTick();
+    }
+
+    /** 固有技の後のクールダウン（full = 設定の値） */
+    public int getArtCooldown(ItemStack stack, int full) {
+        return full;
+    }
+
     /**
      * 固有技の処理。tick は 0 から getArtDuration()-1 まで毎tick呼ばれる。
      * @param empowered 弾きで強化された状態で発動したか（刀ごとに強化内容を決める）

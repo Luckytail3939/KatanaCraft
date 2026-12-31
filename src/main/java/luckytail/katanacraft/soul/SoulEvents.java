@@ -130,6 +130,17 @@ public final class SoulEvents {
         return 1;
     }
 
+    /** コマンド用: 奥義の条件をすべて満たす */
+    private static void readyOugi(ServerPlayer sp, ItemStack stack) {
+        luckytail.katanacraft.combat.OugiCooldown.reset(sp);
+        int need = KatanaSoul.spent(stack);
+        for (KatanaTechnique t : KatanaTechnique.values()) need = Math.max(need, t.ougiSpend());
+        KatanaSoul.setSpent(stack, need);
+        KatanaSoul.setStars(stack, KatanaSoul.MAX_STARS);
+        CombatManager.get(sp).ultGauge = CombatManager.ULT_GAUGE_MAX;
+        CombatManager.get(sp).dirty = true;
+    }
+
     @SubscribeEvent
     public static void onCommands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("katanacraft").requires(s -> s.hasPermission(2))
@@ -182,6 +193,42 @@ public final class SoulEvents {
                             ctx.getSource().sendSuccess(() -> Component.literal("Stars: " + n + " / " + KatanaSoul.MAX_STARS), false);
                             return 1;
                         })))
+                // 奥義のクールタイムをすべて消す: /katanacraft cooldown
+                .then(Commands.literal("cooldown").executes(ctx -> {
+                    luckytail.katanacraft.combat.OugiCooldown.reset(ctx.getSource().getPlayerOrException());
+                    ctx.getSource().sendSuccess(() -> Component.translatable("command.katanacraft.cooldown"), false);
+                    return 1;
+                }))
+                // 右手の刀の「使った星」の数を決める: /katanacraft spent 12
+                .then(Commands.literal("spent").then(Commands.argument("count", IntegerArgumentType.integer(0, 99))
+                        .executes(ctx -> {
+                            ItemStack stack = ctx.getSource().getPlayerOrException().getMainHandItem();
+                            if (!(stack.getItem() instanceof KatanaItem)) return 0;
+                            int n = IntegerArgumentType.getInteger(ctx, "count");
+                            KatanaSoul.setSpent(stack, n);
+                            ctx.getSource().sendSuccess(() -> Component.translatable("command.katanacraft.spent", n), false);
+                            return 1;
+                        })))
+                // 右手の鎖蛇の毒の残り（%）を決める: /katanacraft venom 100
+                .then(Commands.literal("venom").then(Commands.argument("percent", IntegerArgumentType.integer(0, 100))
+                        .executes(ctx -> {
+                            ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                            ItemStack stack = sp.getMainHandItem();
+                            if (!(stack.getItem() instanceof luckytail.katanacraft.item.KusarihebiItem)) return 0;
+                            int n = IntegerArgumentType.getInteger(ctx, "percent");
+                            luckytail.katanacraft.item.KusarihebiItem.setVenom(stack, n / 100F, sp.level().getGameTime());
+                            ctx.getSource().sendSuccess(() -> Component.translatable("command.katanacraft.venom", n), false);
+                            return 1;
+                        })))
+                // 奥義をすぐ放てるようにする（クールタイム・使った星・八芒星・ゲージ。魂や装備はそのまま）: /katanacraft ougi
+                .then(Commands.literal("ougi").executes(ctx -> {
+                    ServerPlayer sp = ctx.getSource().getPlayerOrException();
+                    ItemStack stack = sp.getMainHandItem();
+                    if (!(stack.getItem() instanceof KatanaItem)) return 0;
+                    readyOugi(sp, stack);
+                    ctx.getSource().sendSuccess(() -> Component.translatable("command.katanacraft.ougi"), false);
+                    return 1;
+                }))
                 // 右手の刀のゲージ満タン・八芒星8つ（魂や装備はそのまま）: /katanacraft charge
                 .then(Commands.literal("charge").executes(ctx -> {
                     ServerPlayer sp = ctx.getSource().getPlayerOrException();
@@ -202,9 +249,7 @@ public final class SoulEvents {
                     if (need > 0) grant(sp, stack, need);
                     if (!KatanaSoul.isActive(stack, KatanaTechnique.TOKITACHI)) KatanaSoul.toggle(stack, KatanaTechnique.TOKITACHI);
                     if (!KatanaSoul.isActive(stack, KatanaTechnique.JINRAI)) KatanaSoul.toggle(stack, KatanaTechnique.JINRAI);
-                    KatanaSoul.setStars(stack, KatanaSoul.MAX_STARS);
-                    CombatManager.get(sp).ultGauge = CombatManager.ULT_GAUGE_MAX;
-                    CombatManager.get(sp).dirty = true;
+                    readyOugi(sp, stack);
                     ctx.getSource().sendSuccess(() -> Component.literal("Ultimate ready"), false);
                     return 1;
                 })));

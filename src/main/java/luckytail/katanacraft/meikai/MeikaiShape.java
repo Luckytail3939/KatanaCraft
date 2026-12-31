@@ -39,6 +39,11 @@ public record MeikaiShape(DensityFunction terrain) implements DensityFunction {
             DeferredRegister.create(Registries.DENSITY_FUNCTION_TYPE, Katanacraft.MODID);
     public static final RegistryObject<Codec<? extends DensityFunction>> SHAPE = TYPES.register("meikai_shape", () -> CODEC.codec());
     public static final RegistryObject<Codec<? extends DensityFunction>> RING = TYPES.register("meikai_ring", () -> MeikaiRing.CODEC.codec());
+    /** 冥界第二層（冥海） */
+    public static final RegistryObject<Codec<? extends DensityFunction>> SEA_SHAPE = TYPES.register("meikai_sea_shape",
+            () -> luckytail.katanacraft.meikai.sea.MeikaiSeaShape.CODEC.codec());
+    public static final RegistryObject<Codec<? extends DensityFunction>> SEA_REGION = TYPES.register("meikai_sea_region",
+            () -> luckytail.katanacraft.meikai.sea.MeikaiSeaShape.Region.CODEC.codec());
 
     @Override
     public double compute(FunctionContext ctx) {

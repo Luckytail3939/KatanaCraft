@@ -140,7 +140,9 @@ public final class UltClient {
         return frozenLocal || localCast() != null || luckytail.katanacraft.client.goku.GokuClient.localActive()
                 || luckytail.katanacraft.client.raiei.RaieiClient.localActive()
                 || luckytail.katanacraft.client.jorogumo.JorogumoClient.localActive()
-                || luckytail.katanacraft.client.shinkoku.ShinkokuClient.localActive();
+                || luckytail.katanacraft.client.shinkoku.ShinkokuClient.localActive()
+                || luckytail.katanacraft.client.magatsu.MagatsuClient.localActive()
+                || luckytail.katanacraft.client.meishi.YomigaeriClient.localActive();
     }
 
     // ------------------------------------------------------------------ 通信
@@ -198,7 +200,8 @@ public final class UltClient {
         Minecraft mc = Minecraft.getInstance();
         luckytail.katanacraft.soul.KatanaTechnique tech = ClientKatanaState.selectedTech();
         if (!charged() || !canCharge(mc) || sent || !ClientKatanaState.techReady(tech)) return false;
-        boolean toki = tech == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || tech == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU;
+        boolean toki = tech == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || tech == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU
+                || tech == luckytail.katanacraft.soul.KatanaTechnique.MAGATSU;
         int[] locks = new int[0];
         if (tech == luckytail.katanacraft.soul.KatanaTechnique.RAIEI) {
             // 雷影乱舞: 刻断ちと同じく、溜めている間にロックオンした敵へ
@@ -233,7 +236,7 @@ public final class UltClient {
         // 刻断ち・雷影乱舞: シフトで溜めている間、視線の先の敵を自動でロックオンする
         var sel = ClientKatanaState.selectedTech();
         return (sel == luckytail.katanacraft.soul.KatanaTechnique.TOKITACHI || sel == luckytail.katanacraft.soul.KatanaTechnique.RAIEI
-                || sel == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU)
+                || sel == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU || sel == luckytail.katanacraft.soul.KatanaTechnique.MAGATSU)
                 && ClientKatanaState.techReady(sel);
     }
 
@@ -453,8 +456,17 @@ public final class UltClient {
             case YOMIYAIBA -> { s = net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP; v = 0.7F; pitch = 0.7F; }     // 斬撃
             case YOMIGUMO -> { s = net.minecraft.sounds.SoundEvents.SILVERFISH_AMBIENT; v = 0.6F; pitch = 1.3F; }       // 子蜘蛛
             case GETSURIN -> { s = net.minecraft.sounds.SoundEvents.SOUL_ESCAPE; v = 1.0F; pitch = 0.8F; }              // 冥蜘蛛の脚
+            case YOMIGAERI -> { s = net.minecraft.sounds.SoundEvents.WARDEN_SONIC_CHARGE; v = 0.5F; pitch = 0.9F; }     // 冥界の亀裂
             case JOROGUMO_MEISHI -> { s = net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT; v = 0.9F; pitch = 1.0F; }  // 黄泉の門
+            case MIZUCHI_BREATH -> { s = net.minecraft.sounds.SoundEvents.FIRE_EXTINGUISH; v = 0.35F; pitch = 1.5F; }  // 蒸気
+            case MIZUCHI_RAIN -> { s = net.minecraft.sounds.SoundEvents.WEATHER_RAIN; v = 0.5F; pitch = 1.2F; }         // 雨
+            case MIZUCHI_CRADLE -> { s = net.minecraft.sounds.SoundEvents.BUBBLE_COLUMN_UPWARDS_INSIDE; v = 0.8F; pitch = 1.1F; }    // 泡
+            case TAMAGUI -> { s = net.minecraft.sounds.SoundEvents.WARDEN_HEARTBEAT; v = 0.9F; pitch = 1.3F; }          // 魂の脈
+            case MIZUCHI_FANG -> { s = net.minecraft.sounds.SoundEvents.BUCKET_FILL; v = 0.7F; pitch = 1.3F; }          // 水の牙
+            case MIZUCHI -> { s = net.minecraft.sounds.SoundEvents.BUCKET_FILL; v = 0.8F; pitch = 0.8F; }               // 水
             case SHINKOKU -> { s = net.minecraft.sounds.SoundEvents.BEACON_POWER_SELECT; v = 0.8F; pitch = 0.6F; }
+            case WATATSUMI -> { s = net.minecraft.sounds.SoundEvents.CONDUIT_ACTIVATE; v = 0.9F; pitch = 0.7F; }
+            case MAGATSU -> { s = net.minecraft.sounds.SoundEvents.WARDEN_SONIC_CHARGE; v = 0.6F; pitch = 0.6F; }
             default -> { s = net.minecraft.sounds.SoundEvents.AMETHYST_BLOCK_HIT; v = 0.5F; pitch = 1.6F; }
         }
         p.playSound(s, v, pitch);

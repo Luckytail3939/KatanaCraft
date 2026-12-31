@@ -1,0 +1,71 @@
+{
+  "loader": "forge:separate_transforms",
+  "gui_light": "front",
+  "base": {
+    "parent": "katanacraft:item/katana_hidden"
+  },
+  "perspectives": {
+    "gui": {
+      "parent": "katanacraft:item/kusarihebi_sheathed_3d"
+    },
+    "fixed": {
+      "parent": "katanacraft:item/kusarihebi_sheathed_3d"
+    },
+    "ground": {
+      "parent": "minecraft:item/generated",
+      "textures": {
+        "layer0": "katanacraft:item/kusarihebi"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "katanacraft:drawn": 1
+      },
+      "model": "katanacraft:item/kusarihebi_drawn"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.25
+      },
+      "model": "katanacraft:item/katana_hidden"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.5
+      },
+      "model": "katanacraft:item/kusarihebi_odachi"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.6
+      },
+      "model": "katanacraft:item/kusarihebi_odachi_fp"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.8
+      },
+      "model": "katanacraft:item/kusarihebi_odachi_crimson"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:odachi": 0.95
+      },
+      "model": "katanacraft:item/kusarihebi_odachi_crimson_fp"
+    },
+    {
+      "predicate": {
+        "katanacraft:drawn": 1,
+        "katanacraft:kusari": 1
+      },
+      "model": "katanacraft:item/kusarihebi_whip"
+    }
+  ]
+}

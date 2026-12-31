@@ -43,7 +43,6 @@ public final class MeikaiSky {
     public static final ResourceLocation EFFECTS_ID = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "meikai");
     private static final ResourceLocation MOON_SURFACE = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/environment/meikai_moon_surface.png");
     private static final ResourceLocation HALO = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/environment/meikai_moon_halo.png");
-    private static final ResourceLocation CLOUDS = ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "textures/environment/meikai_clouds.png");
 
     public static boolean inMeikai() {
         ClientLevel lv = Minecraft.getInstance().level;
@@ -73,7 +72,7 @@ public final class MeikaiSky {
 
         @Override
         public boolean renderSky(ClientLevel level, int ticks, float partial, PoseStack ps, Camera camera, Matrix4f proj, boolean foggy, Runnable setupFog) {
-            drawMoon(ps, camera.getPosition(), ticks + partial);
+            // 月と天井の霧は MeikaiMoon で描く（影MOD・Distant Horizons でも出るように）
             return true;
         }
     }
@@ -84,15 +83,18 @@ public final class MeikaiSky {
      * 月は大穴の中心の真上 (0, MOON_Y, 0) に浮かぶ球。向きは世界に固定（見る位置で模様が回らない）。
      * 本当の距離だと描画の範囲を越えるので、カメラから見た形はそのままに、近くへ縮めて描く。
      */
-    private static void drawMoon(PoseStack ps, Vec3 cam, float t) {
+    static void drawMoon(PoseStack ps, Vec3 cam, float t, boolean depthTest) {
         Vector3f c = new Vector3f((float) -cam.x, (float) (MeikaiLayout.MOON_Y - cam.y), (float) -cam.z);
         float dist = c.length();
         float R = (float) MeikaiLayout.MOON_R;
         if (dist < R * 1.05F) return;
-        float k = MOON_DRAW_DIST / dist;
+        // 球のいちばん奥でも MOON_DRAW_DIST に収まるように縮める
+        // （影MOD・Distant Horizons で描画の範囲が変わっても欠けないように、ずっと手前に描く）
+        float k = MOON_DRAW_DIST / (dist + R);
         Vector3f n = new Vector3f(c).div(dist);
         float ang = (float) Math.asin(R / dist);
 
+        if (!depthTest) RenderSystem.disableDepthTest();
         RenderSystem.depthMask(false);
         RenderSystem.enableBlend();
         RenderSystem.disableCull();
@@ -106,7 +108,7 @@ public final class MeikaiSky {
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderTexture(0, HALO);
         float pulse = 0.85F + 0.1F * Mth.sin(t * 0.01F);
-        float hd = MOON_DRAW_DIST * 1.9F;
+        float hd = MOON_DRAW_DIST * 0.8F;
         quad(m, n, u, v, hd, hd * (float) Math.tan(Math.min(1.0F, ang * 2.6F)), 0.6F * pulse);
         // 月の球
         RenderSystem.defaultBlendFunc();
@@ -114,10 +116,11 @@ public final class MeikaiSky {
         drawSphere(m, new Vector3f(c).mul(k), R * k);
         RenderSystem.enableCull();
         RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
     }
 
-    private static final float MOON_DRAW_DIST = 60F;
+    private static final float MOON_DRAW_DIST = 24F;
     private static final int LON = 48, LAT = 24;
 
     /** 世界に固定した向きの球（カメラから見えない裏側の面は描かない） */
@@ -163,74 +166,38 @@ public final class MeikaiSky {
     }
 
     // ------------------------------------------------------------------ 雲海
-
-    private static final float[] LAYERS = {MeikaiLayout.CLOUD_Y, MeikaiLayout.CLOUD_Y - 6, MeikaiLayout.CLOUD_Y - 13, MeikaiLayout.CLOUD_Y - 21};
-
-    @SubscribeEvent
-    public static void onRender(RenderLevelStageEvent e) {
-        if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS || !inMeikai()) return;
-        Vec3 cam = e.getCamera().getPosition();
-        float t = (Minecraft.getInstance().level.getGameTime() % 240000L) + e.getPartialTick();
-        float reach = Math.min(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16F, 640F);
-        // 大穴の近くでなければ描かない
-        double rc = Math.sqrt(cam.x * cam.x + cam.z * cam.z);
-        if (rc > MeikaiLayout.R_HOLE + 400 + reach) return;
-
-        PoseStack ps = e.getPoseStack();
-        ps.pushPose();
-        ps.translate(-cam.x, -cam.y, -cam.z);
-        Matrix4f m = ps.last().pose();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.enableDepthTest();
-        RenderSystem.depthMask(false);
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, CLOUDS);
-        BufferBuilder b = Tesselator.getInstance().getBuilder();
-        b.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX_COLOR);
-        int cell = 32;
-        int gx0 = Mth.floor((cam.x - reach) / cell), gx1 = Mth.floor((cam.x + reach) / cell);
-        int gz0 = Mth.floor((cam.z - reach) / cell), gz1 = Mth.floor((cam.z + reach) / cell);
-        for (int li = 0; li < LAYERS.length; li++) {
-            float y = LAYERS[li];
-            float drift = t * (0.012F + li * 0.006F);
-            float scale = 1F / (140F + li * 40F);
-            float base = li == 0 ? 0.62F : 0.5F;
-            float shade = 1F - li * 0.07F;
-            for (int gx = gx0; gx <= gx1; gx++) {
-                for (int gz = gz0; gz <= gz1; gz++) {
-                    double x0 = gx * cell, z0 = gz * cell, x1 = x0 + cell, z1 = z0 + cell;
-                    double mx = x0 + cell / 2.0, mz = z0 + cell / 2.0;
-                    // 大穴の上だけ（縁は少しはみ出してもよい: 崖の下に隠れる）
-                    if (!MeikaiLayout.inHole(mx, mz) && Math.sqrt(mx * mx + mz * mz) > MeikaiLayout.holeRadius(Math.atan2(mz, mx)) + 48) continue;
-                    v(b, m, x0, y, z0, cam, reach, drift, scale, base, shade, li);
-                    v(b, m, x1, y, z0, cam, reach, drift, scale, base, shade, li);
-                    v(b, m, x1, y, z1, cam, reach, drift, scale, base, shade, li);
-                    v(b, m, x0, y, z1, cam, reach, drift, scale, base, shade, li);
-                }
-            }
-        }
-        BufferUploader.drawWithShader(b.end());
-        RenderSystem.enableCull();
-        RenderSystem.depthMask(true);
-        RenderSystem.disableBlend();
-        ps.popPose();
-    }
-
-    private static void v(BufferBuilder b, Matrix4f m, double x, float y, double z, Vec3 cam, float reach, float drift, float scale,
-                          float base, float shade, int li) {
-        double dx = x - cam.x, dz = z - cam.z;
-        float fade = Mth.clamp(1F - (float) Math.sqrt(dx * dx + dz * dz) / reach, 0F, 1F);
-        float a = base * (0.35F + 0.65F * fade);
-        float u = (float) ((x + drift * (li % 2 == 0 ? 1 : -0.7)) * scale), w = (float) ((z + drift * 0.4) * scale + li * 0.37F);
-        b.vertex(m, (float) x, y, (float) z).uv(u, w).color(0.86F * shade, 0.85F * shade, 0.95F * shade, a).endVertex();
-    }
+    // 雲海は雲のブロック（MeikaiClouds）。ここでは近づいた時の霧だけ
 
     // ------------------------------------------------------------------ 深い霧
 
+    /** Distant Horizons が入っているか */
+    public static final boolean DH = net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons");
+
+    /** 模様つきの雲の層を描く距離（ふつうの描画距離。地形の奥行きがわかる所まで） */
+    public static float nearReach() {
+        return Math.min(Minecraft.getInstance().options.getEffectiveRenderDistance() * 16F, DH ? 1000F : 640F);
+    }
+
+    private static final boolean DH_BOXES = false;
+
+    /** Distant Horizons の遠くの雲（クライアントの毎 tick） */
+    @SubscribeEvent
+    public static void onClientTick(net.minecraftforge.event.TickEvent.ClientTickEvent e) {
+        // 雲海も天井の雲もブロックになったので、Distant Horizons の雲の箱はもう使わない
+        if (!DH_BOXES || e.phase != net.minecraftforge.event.TickEvent.Phase.END || !DH || !inMeikai()) return;
+        if (luckytail.katanacraft.client.meikai.dh.MeikaiDh.disabled) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.player == null) return;
+        luckytail.katanacraft.client.meikai.dh.MeikaiDh.tick(mc.gameRenderer.getMainCamera().getPosition(), nearReach() * 0.85);
+    }
+
+    /** 天井の霧の強さ（0..1） */
+    public static float ceilFog(Vec3 cam) {
+        return (float) MeikaiLayout.ceilingFog(cam.x, cam.y, cam.z);
+    }
+
     /** 雲海に近づくほど濃くなる霧の強さ（0..1） */
-    private static float deepFog(Vec3 cam) {
+    public static float deepFog(Vec3 cam) {
         float top = MeikaiLayout.CLOUD_Y + 10;
         return Mth.clamp((top - (float) cam.y) / 26F, 0F, 1F);
     }
@@ -242,6 +209,14 @@ public final class MeikaiSky {
         // 大穴の縁: 滝のしぶきの薄い霧（遠くがかすむ）
         float mist = FallsMist.strength(cp.x, cp.z);
         float k = deepFog(cp);
+        float ceil = ceilFog(cp);
+        if (ceil > 0F) {
+            // 天井の霧: 上へ行くほど濃く、まわりがまったく見えなくなる
+            e.setNearPlaneDistance(Mth.lerp(ceil, e.getNearPlaneDistance(), 0F));
+            e.setFarPlaneDistance(Mth.lerp(ceil * (2 - ceil), e.getFarPlaneDistance(), 4F));
+            e.setCanceled(true);
+            return;
+        }
         if (k <= 0F && mist > 0F) {
             float far = e.getFarPlaneDistance();
             float target = Math.min(far, far * 0.55F + 60F);
@@ -261,6 +236,13 @@ public final class MeikaiSky {
         if (!inMeikai()) return;
         Vec3 cp = e.getCamera().getPosition();
         float k = deepFog(cp);
+        float ceil = ceilFog(cp);
+        if (ceil > 0F) {
+            e.setRed(Mth.lerp(ceil, e.getRed(), CEIL_COLOR[0]));
+            e.setGreen(Mth.lerp(ceil, e.getGreen(), CEIL_COLOR[1]));
+            e.setBlue(Mth.lerp(ceil, e.getBlue(), CEIL_COLOR[2]));
+            return;
+        }
         float mist = FallsMist.strength(cp.x, cp.z) * 0.35F;
         if (k <= 0F && mist > 0F) {
             e.setRed(Mth.lerp(mist, e.getRed(), 0.66F));
@@ -273,4 +255,56 @@ public final class MeikaiSky {
         e.setGreen(Mth.lerp(k, e.getGreen(), 0.79F));
         e.setBlue(Mth.lerp(k, e.getBlue(), 0.90F));
     }
+
+    /** 天井の霧・深い霧の色 */
+    static final float[] CEIL_COLOR = {0.58F, 0.58F, 0.68F}, DEEP_COLOR = {0.80F, 0.79F, 0.90F};
+
+    /**
+     * 影MOD・Distant Horizons では、ふつうの霧（遠くを霧の色にする）が効かない。
+     * 霧の中にいる間は、画面そのものを霧の色で覆って、ちゃんと何も見えなくする。
+     */
+    static final float[] WHITE = {0.93F, 0.93F, 0.97F};
+
+    /** 天井の霧で真っ白になった度合い（真っ白になったら、霧から出ても少しずつ戻る） */
+    private static float white;
+    private static long whiteNanos;
+
+    /**
+     * 霧の画面:
+     *  - 天井の霧: 上へ行くほど白くなり、てっぺん（CEIL_FOG_Y1）では真っ白で上下もわからなくなる。
+     *    真っ白の間に下へ移され、そこから数秒かけてゆっくり見えるようになる。
+     *  - 影MOD・Distant Horizons では、ふつうの霧が効かないので、霧の中では画面そのものを霧の色で覆う。
+     */
+    public static final net.minecraftforge.client.gui.overlay.IGuiOverlay FOG_OVERLAY = (gui, g, partial, w, h) -> {
+        if (!inMeikai()) {
+            white = 0;
+            return;
+        }
+        Minecraft mc = Minecraft.getInstance();
+        Vec3 cp = mc.gameRenderer.getMainCamera().getPosition();
+        float ceil = ceilFog(cp), deep = deepFog(cp);
+        long now = System.nanoTime();
+        float dt = whiteNanos == 0 ? 0 : Math.min(0.1F, (now - whiteNanos) / 1e9F);
+        whiteNanos = now;
+        // 上のほう（霧の 6 割より上）から白くなっていく
+        float up = Mth.clamp((ceil - 0.6F) / 0.4F, 0F, 1F);
+        if (up >= 0.98F) white = 1F;
+        else white = Math.max(up, white - dt / 3.5F);     // 3.5 秒かけて戻る
+        boolean alt = DH || luckytail.katanacraft.client.ShaderCompat.shaderPack();
+        float fogA = alt ? (float) Math.pow(Math.max(ceil, deep), 1.3) * 0.96F : 0F;
+        float wa = white * white * (3 - 2 * white);
+        if (fogA <= 0.01F && wa <= 0.01F) return;
+        float[] c;
+        float a;
+        if (wa >= fogA) {
+            c = WHITE;
+            a = wa;
+        } else {
+            c = ceil >= deep ? CEIL_COLOR : DEEP_COLOR;
+            a = fogA;
+        }
+        int argb = ((int) (Mth.clamp(a, 0, 1) * 255) << 24) | ((int) (c[0] * 255) << 16) | ((int) (c[1] * 255) << 8) | (int) (c[2] * 255);
+        g.fill(0, 0, w, h, argb);
+    };
+
 }

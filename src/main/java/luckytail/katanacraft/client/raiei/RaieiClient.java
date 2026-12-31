@@ -85,7 +85,9 @@ public final class RaieiClient {
         CASTS.put(p.casterId, c);
         if (local) beginCamera(c);
         if (mc.level != null && mc.level.getEntity(p.casterId) instanceof Player pl) {
-            KatanaAnimationHooks.playNamed(pl, "raiei_leap", 2); // 屈んで溜めて、腕を下げて跳ぶ
+            KatanaAnimationHooks.playNamed(pl, "raiei_leap", 2); // 屈んで溜めて、跳ぶ
+            // 刀は、空で門を開く時に抜き、降り立って納める（raiei_fall の 26）
+            luckytail.katanacraft.client.ClientDrawState.forceDraw(pl, RaieiPlan.STAKE_FIRST - RaieiPlan.PORTAL_LEAD, p.plan.finalHit + 2 + 26);
         }
     }
 
@@ -209,11 +211,10 @@ public final class RaieiClient {
             int s = RaieiPlan.cloneStart(k);
             if (from < s && t >= s) KatanaAnimationHooks.playNamed(pl, "raiei_summon", 1);
         }
-        if (from < plan.finalStart && t >= plan.finalStart) KatanaAnimationHooks.playNamed(pl, "goku_lunge", 1);
+        if (from < plan.finalStart && t >= plan.finalStart) KatanaAnimationHooks.playNamed(pl, "raiei_strike", 1);
         if (from < plan.finalHit + 2 && t >= plan.finalHit + 2) KatanaAnimationHooks.playNamed(pl, "raiei_fall", 2);
         if (from < plan.landEnd && t >= plan.landEnd) {
-            c.animStopped = true;
-            KatanaAnimationHooks.stop(pl, 4);
+            c.animStopped = true; // 納刀まで raiei_fall の中で行う
         }
         // 降り立った所の焦げ跡
         if (from < plan.finalHit && t >= plan.finalHit) {
@@ -405,6 +406,8 @@ public final class RaieiClient {
             ps.pushPose();
             ps.translate(p.x - cam.x, p.y - cam.y, p.z - cam.z);
             ps.mulPose(Axis.YP.rotationDegrees(180F - yaw));
+            var clip = luckytail.katanacraft.client.ClipPose.first(dashing ? "clone_dash" : "clone_end");
+            luckytail.katanacraft.client.ClipPose.body(ps, clip);
             ps.scale(-1F, -1F, 1F);
             ps.scale(0.9375F, 0.9375F, 0.9375F);
             ps.translate(0F, -1.501F, 0F);
@@ -416,7 +419,9 @@ public final class RaieiClient {
             model.leftArmPose = HumanoidModel.ArmPose.EMPTY;
             model.setupAnim(pl, 0F, 0F, pl.tickCount, 0F, 0F);
             // 斬り込む姿勢（刀の腕を前へ、反対の腕は後ろ、脚は前後に開く）／止まった後は振り抜いた姿勢
-            if (dashing) {
+            if (clip != null) {
+                luckytail.katanacraft.client.ClipPose.parts(model, clip);
+            } else if (dashing) {
                 model.rightArm.xRot = -1.75F;
                 model.leftArm.xRot = 1.1F;
                 model.leftArm.zRot = -0.4F;
@@ -429,7 +434,7 @@ public final class RaieiClient {
                 model.rightLeg.xRot = -0.5F;
                 model.leftLeg.xRot = 0.5F;
             }
-            model.body.xRot = dashing ? 0.35F : 0.15F;
+            if (clip == null) model.body.xRot = dashing ? 0.35F : 0.15F;
             copyOverlays(model);
             model.renderToBuffer(ps, vc, 0xF000F0, OverlayTexture.NO_OVERLAY, cr, cg, cb, alpha);
             ps.popPose();

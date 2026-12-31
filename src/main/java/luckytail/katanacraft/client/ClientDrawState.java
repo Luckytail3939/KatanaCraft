@@ -32,9 +32,9 @@ public final class ClientDrawState {
     private static int drawDelay(Player player, KatanaAction action) {
         return switch (action) {
             case LIGHT_1, FLURRY -> 2;  // 居合: 柄を握ってすぐ抜く
-            case HEAVY -> 13;           // 構えて溜めた後に抜き打ち
-            case DASH_STORM -> 10;      // 溜め → 突進の瞬間に抜く
-            case ART -> player.getMainHandItem().getItem() instanceof KatanaItem k ? k.getArtDrawTick() : 5;
+            case HEAVY -> 11;           // 構えて溜めた後に抜き打ち（鞘から抜け始める所）
+            case DASH_STORM -> 9;       // 溜め → 突進の瞬間に抜く（鞘から抜け始める所）
+            case ART -> player.getMainHandItem().getItem() instanceof KatanaItem k ? k.getArtDrawTick(player.getMainHandItem()) : 5;
             default -> 0;
         };
     }
@@ -44,7 +44,7 @@ public final class ClientDrawState {
         return switch (action) {
             case FLURRY -> 15;
             case DASH_STORM -> 29;
-            case ART -> player.getMainHandItem().getItem() instanceof KatanaItem k ? k.getArtSheatheTick() : action.duration;
+            case ART -> player.getMainHandItem().getItem() instanceof KatanaItem k ? k.getArtSheatheTick(player.getMainHandItem()) : action.duration;
             default -> action.duration;
         };
     }
@@ -54,7 +54,9 @@ public final class ClientDrawState {
     /** 抜いたまま終わるモーションの後、サーバーから納刀通知が来なかった場合の保険 (ticks) */
     private static final int DRAWN_SAFETY = luckytail.katanacraft.combat.CombatManager.SHEATHE_IDLE + 20;
     /** 他プレイヤーの弾き・ガードの瞬間に刀を見せる時間 (ticks) */
-    private static final int REACTION_DRAW = 10;
+    private static final int REACTION_DRAW = 18;
+    /** ガードを崩された時に、刀を見せる時間 (ticks) */
+    private static final int BROKEN_DRAW = 24;
     /** 自分がガードを離してから納刀通知が来るまでの保険 (ticks) */
     private static final int GUARD_LINGER = luckytail.katanacraft.combat.CombatManager.SHEATHE_IDLE + 10;
 
@@ -109,7 +111,8 @@ public final class ClientDrawState {
             // 奥義: 正面でゆっくり抜き（DRAW）、ゆっくり納める（SHEATHE）
             case ULTIMATE -> draw(player, luckytail.katanacraft.combat.UltimateManager.DRAW,
                     t + luckytail.katanacraft.combat.UltimateManager.SHEATHE, false);
-            case GUARD_BROKEN, EXHAUSTED, EMPOWERED -> {
+            case GUARD_BROKEN -> draw(player, 0, t + BROKEN_DRAW, true);
+            case EXHAUSTED, EMPOWERED, GUARD_UP, GUARD_DOWN -> {
             }
         }
     }
@@ -123,9 +126,10 @@ public final class ClientDrawState {
     }
 
     public static boolean isDrawn(LivingEntity entity) {
+        if (luckytail.katanacraft.client.kusari.KusariClient.whip(entity)) return true;    // 鎖蛇の鞭: ずっと手に持ったまま
         long t = now();
         Minecraft mc = Minecraft.getInstance();
-        if (entity == mc.player && ClientKatanaState.guarding) {
+        if (entity == mc.player && ClientKatanaState.guarding || KatanaAnimationHooks.guardPose(entity)) {
             // ガード中は抜刀。離した後もサーバーの納刀通知が来るまで抜いたまま
             Entry e = ENTRIES.computeIfAbsent(entity.getId(), k -> new Entry());
             if (e.until <= t || e.from > t) e.from = t;
@@ -144,6 +148,7 @@ public final class ClientDrawState {
 
     /** アニメーション側で「いま抜刀しているか」を知るため */
     public static boolean isDrawnOrDrawing(LivingEntity entity) {
+        if (luckytail.katanacraft.client.kusari.KusariClient.whip(entity)) return true;
         Entry e = ENTRIES.get(entity.getId());
         return e != null && e.until > now();
     }

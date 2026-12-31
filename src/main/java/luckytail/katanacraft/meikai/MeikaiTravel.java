@@ -179,7 +179,12 @@ public final class MeikaiTravel {
     @SubscribeEvent
     public static void onPlayerTick(net.minecraftforge.event.TickEvent.PlayerTickEvent e) {
         if (e.phase != net.minecraftforge.event.TickEvent.Phase.END || !(e.player instanceof ServerPlayer p)) return;
-        if (p.level().dimension() != MEIKAI || p.getY() > MeikaiLayout.CLOUD_Y - 12 || p.isSpectator()) return;
+        if (p.level().dimension() != MEIKAI || p.isSpectator()) return;
+        if (p.getY() > MeikaiLayout.CEIL_LOST_Y && MeikaiLayout.ceilingFog(p.getX(), MeikaiLayout.CEIL_FOG_Y1, p.getZ()) > 0.5) {
+            lostInCeilingFog(p);
+            return;
+        }
+        if (p.getY() > MeikaiLayout.CLOUD_Y - 12) return;
         ServerLevel level = p.serverLevel();
         // 湖の底の大穴から落ちた: この先は第二層（まだ開いていない）。島へ戻す
         if (MeikaiLake.nearLake(p.getX(), p.getZ())) {
@@ -188,6 +193,8 @@ public final class MeikaiTravel {
             p.fallDistance = 0;
             p.setDeltaMovement(Vec3.ZERO);
             p.teleportTo(level, isl.getX() + 0.5, isl.getY() + 4, isl.getZ() + 0.5, p.getYRot(), p.getXRot());
+            // 底の穴へ落ちた（第二層へは石棺から）: 打ちつけられてダメージ
+            p.hurt(p.damageSources().fall(), 10F);
             p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20 * 4, 0, false, false, true));
             p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
             p.displayClientMessage(Component.translatable("message.katanacraft.meikai_layer2_closed"), true);
@@ -211,6 +218,36 @@ public final class MeikaiTravel {
         p.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 30, 0, false, false));
         p.displayClientMessage(Component.translatable("message.katanacraft.meikai_abyss"), true);
         level.playSound(null, p.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.2F, 0.6F);
+    }
+
+    /**
+     * 天井の霧の奥へ行こうとした: 霧の中で上下がわからなくなり、気づくと下へ向かって霧から出てくる。
+     * 少しずれた所の、霧の下の方へ移し、下を向かせて下へ進ませる（ゆっくり落ちる）。
+     */
+    private static void lostInCeilingFog(ServerPlayer p) {
+        ServerLevel level = p.serverLevel();
+        var rnd = p.getRandom();
+        double a = rnd.nextDouble() * Math.PI * 2, d = 20 + rnd.nextDouble() * 40;
+        double x = p.getX() + Math.cos(a) * d, z = p.getZ() + Math.sin(a) * d;
+        double y = MeikaiLayout.CEIL_FOG_Y0 - 12;          // 霧の雲の下（真っ白から、ゆっくり見えてくる）
+        float yaw = rnd.nextFloat() * 360F - 180F;
+        Vec3 down = Vec3.directionFromRotation(55F, yaw).scale(0.9);
+        net.minecraft.world.entity.Entity root = p.getRootVehicle();
+        if (root != p) {
+            // 鳥などに乗っている時は、乗り物ごと
+            root.teleportTo(x, y, z);
+            root.setYRot(yaw);
+            root.setDeltaMovement(down);
+            root.hurtMarked = true;
+        } else {
+            p.teleportTo(level, x, y, z, yaw, 55F);
+            p.setDeltaMovement(down);
+            p.hurtMarked = true;
+        }
+        p.fallDistance = 0;
+        p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 20 * 6, 0, false, false, true));
+        p.displayClientMessage(Component.translatable("message.katanacraft.meikai_ceiling_lost"), true);
+        level.playSound(null, p.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.2F, 0.5F);
     }
 
     private static BlockPos findReturnGate(ServerLevel level, BlockPos near) {

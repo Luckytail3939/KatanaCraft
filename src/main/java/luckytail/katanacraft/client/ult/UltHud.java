@@ -209,6 +209,8 @@ public final class UltHud {
             hint = Component.translatable("gui.katanacraft.ult.divine_no_soul", luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL);
         else if (choosing && sel != null && ClientKatanaState.ougiRemaining(sel) > 0)
             hint = Component.translatable("gui.katanacraft.ult.ougi_cooldown", luckytail.katanacraft.combat.OugiCooldown.format(ClientKatanaState.ougiRemaining(sel)));
+        else if (choosing && sel != null && ClientKatanaState.ougiSpendLeft(sel) > 0)
+            hint = Component.translatable("gui.katanacraft.ult.ougi_spend", ClientKatanaState.ougiSpendLeft(sel));
         else if (charge >= 1F) hint = Component.translatable("gui.katanacraft.ult.release");
         else if (ready) hint = Component.translatable("gui.katanacraft.ult.charge");
         else if (choosing && slots.size() > 1) {

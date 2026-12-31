@@ -109,7 +109,34 @@ public class ModBlocks {
             () -> new luckytail.katanacraft.meikai.ErodedBedrockBlock(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_BLACK)
                     .strength(50.0F, 1200.0F).requiresCorrectToolForDrops().noLootTable().sound(SoundType.DEEPSLATE).lightLevel(s -> 3)));
 
+    /** 湖底の石棺（ヒュドラを倒すと湖の底に現れる。入ると第二層へ） */
+    public static final RegistryObject<Block> SARCOPHAGUS = BLOCKS.register("sarcophagus",
+            () -> new luckytail.katanacraft.meikai.sea.SarcophagusBlock(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE)
+                    .strength(-1.0F, 3600000.0F).noLootTable().noOcclusion().sound(SoundType.DEEPSLATE_TILES)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+    /** 石棺のふた（置かれない。演出で描くための形だけ） */
+    public static final RegistryObject<Block> SARCOPHAGUS_LID = BLOCKS.register("sarcophagus_lid",
+            () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.DEEPSLATE).strength(-1.0F, 3600000.0F).noLootTable().noOcclusion()));
+
+    /** 冥骨: カロンが地面から突き出す大きな骨のブロック（しばらくすると崩れて消える。落とし物なし） */
+    public static final RegistryObject<Block> CHARON_BONE_BLOCK = BLOCKS.register("charon_bone_block",
+            () -> new net.minecraft.world.level.block.RotatedPillarBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SAND)
+                    .strength(2.0F, 6.0F).noLootTable().sound(SoundType.BONE_BLOCK)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.BLOCK)));
+
     // ---- 冥界第一層 ----
+    /** 冥界の雲（薄雲）: 当たり判定のない、少し透ける雲。雲海の上の面 */
+    public static final RegistryObject<Block> MEIKAI_CLOUD = register("meikai_cloud",
+            () -> new luckytail.katanacraft.meikai.MeikaiCloudBlock(BlockBehaviour.Properties.of().mapColor(MapColor.SNOW)
+                    .noCollission().noOcclusion().instabreak().noLootTable().sound(SoundType.WOOL).replaceable()
+                    .isViewBlocking((st, lv, pos) -> false).isSuffocating((st, lv, pos) -> false).isRedstoneConductor((st, lv, pos) -> false)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+    /** 冥界の雲（濃雲）: 薄雲より濃い。雲海の中 */
+    public static final RegistryObject<Block> MEIKAI_CLOUD_DENSE = register("meikai_cloud_dense",
+            () -> new luckytail.katanacraft.meikai.MeikaiCloudBlock(BlockBehaviour.Properties.of().mapColor(MapColor.QUARTZ)
+                    .noCollission().noOcclusion().instabreak().noLootTable().sound(SoundType.WOOL).replaceable()
+                    .isViewBlocking((st, lv, pos) -> false).isSuffocating((st, lv, pos) -> false).isRedstoneConductor((st, lv, pos) -> false)
+                    .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
     /** 冥苔: 第一層の地面を覆う、青みがかった苔 */
     public static final RegistryObject<Block> MEIKAI_MOSS = register("meikai_moss",
             () -> new Block(BlockBehaviour.Properties.of().mapColor(MapColor.COLOR_CYAN).strength(0.6F).sound(SoundType.MOSS)));

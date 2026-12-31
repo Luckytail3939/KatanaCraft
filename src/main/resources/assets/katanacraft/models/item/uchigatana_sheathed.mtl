@@ -1,0 +1,7 @@
+newmtl uchigatana_sword_obj
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/uchigatana_sword_obj
+
+newmtl uchigatana_saya_obj
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/uchigatana_saya_obj

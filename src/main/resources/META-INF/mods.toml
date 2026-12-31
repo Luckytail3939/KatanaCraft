@@ -68,6 +68,13 @@ mandatory = true
 versionRange = "*"
 ordering = "NONE"
 side = "BOTH"
+# bendy-lib（プレイヤーの肘・膝・腰を曲げる。遊ぶ人も入れる必要がある。サーバーには要らない）
+[[dependencies."${mod_id}"]]
+modId = "bendylib"
+mandatory = true
+versionRange = "*"
+ordering = "NONE"
+side = "CLIENT"
 # TerraBlender（漆椿の森を出すのに使う。遊ぶ人も入れる必要がある）
 [[dependencies."${mod_id}"]]
 modId = "terrablender"

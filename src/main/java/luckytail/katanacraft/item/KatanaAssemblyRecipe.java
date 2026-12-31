@@ -23,10 +23,11 @@ public class KatanaAssemblyRecipe extends CustomRecipe {
     }
 
     private record Parts(ItemStack blade, ItemStack tsuba, boolean tsuka, boolean saya, boolean valid) {}
+    // 鎖蛇の刀身だけは、ほかに ヒュドラの鱗（柄と鞘）・ヒュドラの毒袋・鎖 も 1 つずつ要る（折れた鎖蛇を打ち直した刀身なら要らない）
 
     private static Parts scan(CraftingContainer inv) {
         ItemStack blade = ItemStack.EMPTY, tsuba = ItemStack.EMPTY;
-        int blades = 0, tsubas = 0, tsukas = 0, sayas = 0;
+        int blades = 0, tsubas = 0, tsukas = 0, sayas = 0, scales = 0, sacs = 0, chains = 0;
         boolean other = false;
         for (int i = 0; i < inv.getContainerSize(); i++) {
             ItemStack s = inv.getItem(i);
@@ -35,9 +36,13 @@ public class KatanaAssemblyRecipe extends CustomRecipe {
             else if (s.is(ModItems.TSUBA.get())) { tsubas++; tsuba = s; }
             else if (s.is(ModItems.TSUKA.get())) tsukas++;
             else if (s.is(ModItems.SAYA.get())) sayas++;
+            else if (s.is(ModItems.HYDRA_SCALE.get())) scales++;
+            else if (s.is(ModItems.HYDRA_VENOM_SAC.get())) sacs++;
+            else if (s.is(net.minecraft.world.item.Items.CHAIN)) chains++;
             else other = true;
         }
-        boolean valid = !other && blades == 1 && tsubas == 1 && tsukas == 1 && sayas == 1;
+        int fit = SteelData.isKusari(blade) && !SteelData.keepsFittings(blade) ? 1 : 0;
+        boolean valid = !other && blades == 1 && tsubas == 1 && tsukas == 1 && sayas == 1 && scales == fit && sacs == fit && chains == fit;
         return new Parts(blade, tsuba, tsukas == 1, sayas == 1, valid);
     }
 
@@ -50,6 +55,11 @@ public class KatanaAssemblyRecipe extends CustomRecipe {
     public ItemStack assemble(CraftingContainer inv, RegistryAccess access) {
         Parts p = scan(inv);
         if (!p.valid()) return ItemStack.EMPTY;
+        if (SteelData.isKusari(p.blade())) {
+            ItemStack k = new ItemStack(ModItems.KUSARIHEBI.get());
+            KatanaStats.compute(k, p.blade(), p.tsuba(), KatanaStats.KUSARIHEBI);
+            return k;
+        }
         boolean meishi = SteelData.isMeishi(p.blade());
         boolean shiden = !meishi && SteelData.isShiden(p.blade());
         ItemStack out = new ItemStack(meishi ? ModItems.MEISHI.get() : shiden ? ModItems.SHIDEN.get() : ModItems.UCHIGATANA.get());

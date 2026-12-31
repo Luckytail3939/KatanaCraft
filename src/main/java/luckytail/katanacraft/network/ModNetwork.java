@@ -9,7 +9,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class ModNetwork {
     private ModNetwork() {}
 
-    private static final String VERSION = "3";
+    private static final String VERSION = "4";
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             ResourceLocation.fromNamespaceAndPath(Katanacraft.MODID, "main"),
@@ -60,6 +60,9 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(S2CShinkokuPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(S2CShinkokuPacket::encode).decoder(S2CShinkokuPacket::new)
                 .consumerMainThread(S2CShinkokuPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMagatsuPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMagatsuPacket::encode).decoder(S2CMagatsuPacket::new)
+                .consumerMainThread(S2CMagatsuPacket::handle).add();
         CHANNEL.messageBuilder(S2CJorogumoPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(S2CJorogumoPacket::encode).decoder(S2CJorogumoPacket::new)
                 .consumerMainThread(S2CJorogumoPacket::handle).add();
@@ -75,5 +78,29 @@ public final class ModNetwork {
         CHANNEL.messageBuilder(S2COugiCooldownPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder(S2COugiCooldownPacket::encode).decoder(S2COugiCooldownPacket::new)
                 .consumerMainThread(S2COugiCooldownPacket::handle).add();
+        CHANNEL.messageBuilder(S2CCoffinPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CCoffinPacket::encode).decoder(S2CCoffinPacket::new)
+                .consumerMainThread(S2CCoffinPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMizuchiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMizuchiPacket::encode).decoder(S2CMizuchiPacket::new)
+                .consumerMainThread(S2CMizuchiPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMizuchiFangPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMizuchiFangPacket::encode).decoder(S2CMizuchiFangPacket::new)
+                .consumerMainThread(S2CMizuchiFangPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMizuchiBreathPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMizuchiBreathPacket::encode).decoder(S2CMizuchiBreathPacket::new)
+                .consumerMainThread(S2CMizuchiBreathPacket::handle).add();
+        CHANNEL.messageBuilder(S2CWatatsumiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CWatatsumiPacket::encode).decoder(S2CWatatsumiPacket::new)
+                .consumerMainThread(S2CWatatsumiPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMizuchiRainPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMizuchiRainPacket::encode).decoder(S2CMizuchiRainPacket::new)
+                .consumerMainThread(S2CMizuchiRainPacket::handle).add();
+        CHANNEL.messageBuilder(S2CMizuchiCradlePacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CMizuchiCradlePacket::encode).decoder(S2CMizuchiCradlePacket::new)
+                .consumerMainThread(S2CMizuchiCradlePacket::handle).add();
+        CHANNEL.messageBuilder(S2CTamaguiPacket.class, id++, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder(S2CTamaguiPacket::encode).decoder(S2CTamaguiPacket::new)
+                .consumerMainThread(S2CTamaguiPacket::handle).add();
     }
 }

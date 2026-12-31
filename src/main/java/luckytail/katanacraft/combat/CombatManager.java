@@ -2,6 +2,7 @@ package luckytail.katanacraft.combat;
 
 import luckytail.katanacraft.Config;
 import luckytail.katanacraft.item.KatanaItem;
+import luckytail.katanacraft.item.KusarihebiItem;
 import luckytail.katanacraft.item.ShidenItem;
 import luckytail.katanacraft.soul.KatanaSoul;
 import luckytail.katanacraft.soul.KatanaTechnique;
@@ -131,7 +132,7 @@ public final class CombatManager {
     // ------------------------------------------------------------------
 
     public static void onInput(ServerPlayer p, InputType input) {
-        if (UltimateManager.isBusy(p)) return;
+        if (UltimateManager.isBusy(p) || MizuchiFangManager.busy(p)) return;
         if (p.isSpectator() || !KatanaItem.isHoldingKatana(p) || isStunned(p)) return;
         CombatState s = get(p);
         if (s.action != null) {
@@ -143,7 +144,7 @@ public final class CombatManager {
     }
 
     public static void onGuardInput(ServerPlayer p, boolean down) {
-        if (UltimateManager.isBusy(p)) return;
+        if (UltimateManager.isBusy(p) || down && MizuchiFangManager.busy(p)) return;
         CombatState s = get(p);
         if (down && !s.guardHeld) {
             if (KatanaItem.isHoldingKatana(p) && !isStunned(p)) {
@@ -174,13 +175,13 @@ public final class CombatManager {
             s.runes.add(input);
             s.runeTimer = Config.RUNE_TIMEOUT_TICKS.get();
             s.artFiredPending = true; // 同期後にクリア（HUDで全ルーンを光らせるため）
-            s.artCooldown = Config.ART_COOLDOWN_TICKS.get();
+            s.artCooldown = katana.getArtCooldown(p.getMainHandItem(), Config.ART_COOLDOWN_TICKS.get());
             s.lightStep = 0;
             s.comboWindow = 0;
             // 強化状態ならこの固有技で消費する
             s.artEmpowered = s.empoweredTicks > 0;
             if (s.artEmpowered) s.empoweredTicks = 0;
-            startAction(p, s, KatanaAction.ART, katana.getArtDuration());
+            startAction(p, s, KatanaAction.ART, katana.getArtDuration(p.getMainHandItem()));
             return;
         }
 
@@ -274,6 +275,7 @@ public final class CombatManager {
         s.buffered = null;
         s.dirty = true;
         broadcastAction(p, action);
+        YomigaeriManager.onAttackMove(p, action);
     }
 
     private static void broadcastAction(ServerPlayer p, KatanaAction action) {
@@ -311,7 +313,8 @@ public final class CombatManager {
             } else if (a == KatanaAction.ART) {
                 ((KatanaItem) p.getMainHandItem().getItem()).artTick(p, s.actionTick, s.artEmpowered);
             } else {
-                KatanaMoves.tick(p, a, s.actionTick);
+                if (KusarihebiItem.isWhip(p.getMainHandItem())) KusariMoves.tick(p, a, s.actionTick);   // 鎖蛇の鞭
+                else KatanaMoves.tick(p, a, s.actionTick);
             }
             s.actionTick++;
             if (s.action == a && s.actionTick >= s.actionDuration) {
@@ -333,6 +336,9 @@ public final class CombatManager {
         if (s.parryTicks > 0) s.parryTicks--;
 
         // 納刀
+        // 奥義「黄泉還り」のムービーの間は納刀しない（刀を突き出した姿が崩れる）
+        if (YomigaeriManager.busy(p)) s.sheatheTimer = 0;
+        if (s.sheatheTimer > 0 && KusarihebiItem.isWhip(p.getMainHandItem())) s.sheatheTimer = 0;   // 鎖蛇の鞭は、もう一度固有技を出すまでそのまま
         if (s.sheatheTimer > 0 && --s.sheatheTimer == 0 && s.action == null && !s.guardHeld && holding) {
             broadcastAction(p, KatanaAction.SHEATHE);
             AttackHelper.sound(p, SoundEvents.ARMOR_EQUIP_IRON, 0.8F, 1.8F);
@@ -382,7 +388,27 @@ public final class CombatManager {
         // ガード中の移動低下
         updateGuardSlow(p, holding && s.isGuarding() && !isStunned(p));
 
+        // 構えた・解いたを、見ている全員に知らせる（三人称の構え。自分の体幹・HUD は sync）
+        boolean pose = holding && s.isGuarding() && !isStunned(p) && !UltimateManager.isBusy(p) && !YomigaeriManager.busy(p);
+        if (pose != s.guardPose) {
+            s.guardPose = pose;
+            broadcastAction(p, pose ? KatanaAction.GUARD_UP : KatanaAction.GUARD_DOWN);
+        }
+
         if (s.dirty) sync(p, s);
+    }
+
+    /** 今、ガードの構えをしているか */
+    public static boolean guarding(ServerPlayer p) {
+        CombatState s = STATES.get(p.getUUID());
+        return s != null && KatanaItem.isHoldingKatana(p) && s.isGuarding() && !isStunned(p) && !UltimateManager.isBusy(p) && !YomigaeriManager.busy(p);
+    }
+
+    /** 構えている人が見える所に来た: 構えていることを知らせる */
+    public static void onStartTracking(ServerPlayer target, ServerPlayer viewer) {
+        CombatState s = STATES.get(target.getUUID());
+        if (s != null && s.guardPose) ModNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> viewer),
+                new S2CActionPacket(target.getId(), KatanaAction.GUARD_UP.ordinal()));
     }
 
     private static void finishAction(ServerPlayer p, CombatState s, KatanaAction a) {
@@ -427,7 +453,7 @@ public final class CombatManager {
                 s.runeTimer, s.artCooldown, Config.ART_COOLDOWN_TICKS.get(), s.artFiredPending,
                 s.parryStacks, Config.PARRIES_TO_EMPOWER.get(), s.empoweredTicks, Config.EMPOWER_DURATION_TICKS.get(),
                 ultEquipped(p), KatanaSoul.stars(p.getMainHandItem()), s.ultGauge / ULT_GAUGE_MAX,
-                UltimateManager.isBusy(p) || ChikuraiManager.isActive(p) || RaikyoManager.isActive(p), ultIndex(p, KatanaTechnique.BIND_USE), ultIndex(p, KatanaTechnique.BIND_ATTACK),
+                UltimateManager.isBusy(p) || ChikuraiManager.isActive(p) || RaikyoManager.isActive(p) || MizuchiFangManager.busy(p), ultIndex(p, KatanaTechnique.BIND_USE), ultIndex(p, KatanaTechnique.BIND_ATTACK),
                 JinraiManager.isActive(p)));
 
         if (s.artFiredPending) {

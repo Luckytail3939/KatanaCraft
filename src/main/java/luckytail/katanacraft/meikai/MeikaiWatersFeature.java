@@ -263,6 +263,9 @@ public class MeikaiWatersFeature extends Feature<NoneFeatureConfiguration> {
         return any;
     }
 
+    /** 中央の陸地の見えない明かりの強さ（月明かりくらい） */
+    public static final int ISLAND_LIGHT = 8;
+
     private static final BlockState[] ISLAND_SLABS = {
             Blocks.COBBLED_DEEPSLATE_SLAB.defaultBlockState(), Blocks.COBBLED_DEEPSLATE_SLAB.defaultBlockState(),
             Blocks.POLISHED_DEEPSLATE_SLAB.defaultBlockState(), Blocks.DEEPSLATE_TILE_SLAB.defaultBlockState()};
@@ -300,6 +303,20 @@ public class MeikaiWatersFeature extends Feature<NoneFeatureConfiguration> {
                 if (!above.getFluidState().isEmpty()) continue;
                 long h = (x * 73856093L) ^ (z * 19349663L);
                 lv.setBlock(m, ISLAND_SLABS[(int) Math.floorMod(h, ISLAND_SLABS.length)], 2);
+                any = true;
+            }
+        }
+        // 中央の陸地を明るく: 7マスおきに、地面の少し上へ見えない光（光のブロック）を置く
+        for (int dx = 0; dx < 16; dx++) {
+            for (int dz = 0; dz < 16; dz++) {
+                int x = x0 + dx, z = z0 + dz;
+                if (Math.floorMod(x, 7) != 3 || Math.floorMod(z, 7) != 3) continue;
+                if (Math.sqrt((double) x * x + (double) z * z) > MeikaiLayout.RES_ISLAND + 10) continue;
+                int t = top[dx + 1][dz + 1];
+                if (t < MeikaiLayout.RES_WATER) continue;
+                BlockPos lp = new BlockPos(x, t + 3, z);
+                if (!lv.getBlockState(lp).isAir()) continue;
+                lv.setBlock(lp, Blocks.LIGHT.defaultBlockState().setValue(net.minecraft.world.level.block.LightBlock.LEVEL, ISLAND_LIGHT), 2);
                 any = true;
             }
         }

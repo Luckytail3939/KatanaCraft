@@ -74,7 +74,7 @@ public class UchigatanaItem extends KatanaItem {
 
     @Override
     public int getArtDrawTick() {
-        return KICK;
+        return KICK - 1; // 蹴り出す直前に鯉口を切る
     }
 
     @Override

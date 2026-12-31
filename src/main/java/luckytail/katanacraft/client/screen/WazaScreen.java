@@ -31,6 +31,20 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
     /** 一度に見える技の数（多い時はホイールで送る） */
     private static final int VISIBLE = 4;
     private int scroll;
+    /** 0 = 技（装備する）, 1 = 神格の技（神格剤を打った間だけ撃てる。1つ選ぶ） */
+    private int page;
+    private static final int TAB_Y = 6, TAB_H = 12, TAB_W = 84;
+
+    private KatanaTechnique[] rows() {
+        return page == 0 ? KatanaTechnique.listedValues() : KatanaTechnique.divineValues();
+    }
+
+    /** 頁のつまみの位置（無ければ -1） */
+    private int tabAt(double mx, double my) {
+        double rx = mx - leftPos - LIST_X, ry = my - topPos - TAB_Y;
+        if (ry < 0 || ry >= TAB_H || rx < 0 || rx >= TAB_W * 2) return -1;
+        return (int) (rx / TAB_W);
+    }
 
     public WazaScreen(WazaMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -46,8 +60,10 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         super.render(g, mouseX, mouseY, partialTick);
         renderTooltip(g, mouseX, mouseY);
         int row = rowAt(mouseX, mouseY);
-        KatanaTechnique[] all = KatanaTechnique.listedValues();
-        if (bindAt(mouseX, mouseY) >= 0) {
+        KatanaTechnique[] all = rows();
+        if (tabAt(mouseX, mouseY) == 1) {
+            g.renderTooltip(font, font.split(Component.translatable("gui.katanacraft.waza.divine_hint"), 200), mouseX, mouseY);
+        } else if (bindAt(mouseX, mouseY) >= 0) {
             g.renderTooltip(font, font.split(Component.translatable("gui.katanacraft.waza.bind_hint"), 200), mouseX, mouseY);
         } else if (row >= 0 && row < all.length) {
             g.renderTooltip(font, font.split(all[row].description(), 200), mouseX, mouseY);
@@ -59,6 +75,19 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         int x = leftPos, y = topPos;
         bevel(g, x, y, W, H, C_PANEL);
         g.drawString(font, title, x + 8, y + 7, C_TEXT, false);
+        // 頁のつまみ
+        for (int i = 0; i < 2; i++) {
+            int tx = x + LIST_X + i * TAB_W, ty = y + TAB_Y;
+            boolean sel = page == i, hov = tabAt(mouseX, mouseY) == i;
+            g.fill(tx, ty, tx + TAB_W - 2, ty + TAB_H, sel ? (i == 1 ? C_GOLD : C_PURPLE) : 0xFF0E0A12);
+            g.fill(tx + 1, ty + 1, tx + TAB_W - 3, ty + TAB_H - (sel ? 0 : 1), sel ? (i == 1 ? 0xFF4A3410 : 0xFF3A2650) : hov ? 0xFF30243C : 0xFF1E1826);
+            Component label = Component.translatable(i == 0 ? "gui.katanacraft.waza.tab_tech" : "gui.katanacraft.waza.tab_divine");
+            g.pose().pushPose();
+            g.pose().translate(tx + (TAB_W - 2) / 2F - font.width(label) * 0.375F, ty + 3, 0);
+            g.pose().scale(0.75F, 0.75F, 1F);
+            g.drawString(font, label, 0, 0, sel ? (i == 1 ? C_GOLD : C_TEXT) : C_DIM, false);
+            g.pose().popPose();
+        }
 
         ItemStack k = menu.katana();
         boolean has = k.getItem() instanceof KatanaItem;
@@ -94,6 +123,11 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
             smallCentered(g, Component.translatable("gui.katanacraft.waza.slots", eq, KatanaSoul.SLOTS), x + 38, y + 108, C_GOLD);
         }
 
+        // 神格の技の頁
+        if (page == 1) {
+            drawDivine(g, x, y, k, has, mouseX, mouseY, time);
+            return;
+        }
         // 技の一覧
         KatanaTechnique[] all = KatanaTechnique.listedValues();
         int hover = rowAt(mouseX, mouseY);
@@ -148,6 +182,44 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
                 }
             }
         }
+    }
+
+    /** 神格の技の一覧（1つだけ選べる。選んだ技を、神格剤を打った間に撃てる） */
+    private void drawDivine(GuiGraphics g, int x, int y, ItemStack k, boolean has, int mouseX, int mouseY, float time) {
+        KatanaTechnique[] all = KatanaTechnique.divineValues();
+        int hover = rowAt(mouseX, mouseY);
+        KatanaTechnique chosen = has ? KatanaSoul.selectedDivine(k) : null;
+        for (int i = 0; i < Math.min(all.length, VISIBLE); i++) {
+            KatanaTechnique t = all[i];
+            int rx = x + LIST_X, ry = y + LIST_Y + i * (ROW_H + 2);
+            boolean learned = has && KatanaSoul.learned(k, t);
+            boolean homeOk = has && KatanaSoul.divineHomeOk(k, t);
+            boolean on = chosen == t;
+            boolean usable = learned && homeOk;
+            int bg = on ? 0xFF4A3410 : usable ? (hover == i ? 0xFF3C2C4C : 0xFF30243C) : 0xFF1E1826;
+            g.fill(rx, ry, rx + LIST_W, ry + ROW_H, on ? C_GOLD : 0xFF0E0A12);
+            g.fill(rx + 1, ry + 1, rx + LIST_W - 1, ry + ROW_H - 1, bg);
+            techIcon(g, t, rx + 2, ry + 1, on, learned, time);
+            Component name = learned || !has ? t.displayName() : Component.literal("？？？");
+            g.drawString(font, name, rx + 27, ry + 3, learned ? (on ? C_GOLD : C_TEXT) : C_LOCK, false);
+            Component sub;
+            int subColor = C_DIM;
+            if (!has) sub = Component.translatable("gui.katanacraft.waza.divine_only", t.divineHomeName(), t.divineHomeName());
+            else if (!homeOk) { sub = Component.translatable("gui.katanacraft.waza.divine_only", t.divineHomeName(), t.divineHomeName()); subColor = 0xFFE0563B; }
+            else if (!learned) {
+                sub = t.prereq.length > 0 ? Component.translatable("gui.katanacraft.waza.divine_need", t.prereq[0].displayName())
+                        : Component.translatable("gui.katanacraft.waza.need", t.level);
+                subColor = 0xFFE0563B;
+            }
+            else if (on) {
+                sub = KatanaSoul.points(k) >= KatanaTechnique.SHINKOKU_SOUL ? Component.translatable("gui.katanacraft.waza.divine_on")
+                        : Component.translatable("gui.katanacraft.waza.divine_soul", KatanaTechnique.SHINKOKU_SOUL);
+                subColor = C_GOLD;
+            }
+            else sub = Component.translatable("gui.katanacraft.waza.divine_click");
+            small(g, sub, rx + 27, ry + 14, subColor);
+        }
+        small(g, Component.translatable("gui.katanacraft.waza.divine_note"), x + LIST_X, y + LIST_Y + VISIBLE * (ROW_H + 2) + 1, C_DIM);
     }
 
     /** 継承の魔法陣（外の輪・回る刻印・八芒星・内の輪）。刀が置かれていると明るく速く回る */
@@ -268,6 +340,7 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
         if (rx < 0 || rx >= LIST_W || ry < 0) return -1;
         int i = (int) (ry / (ROW_H + 2));
         if (i >= VISIBLE || ry - i * (ROW_H + 2) >= ROW_H) return -1;
+        if (page == 1) return i < KatanaTechnique.divineValues().length ? i : -1;
         i += scroll;
         return i < KatanaTechnique.listedValues().length ? i : -1;
     }
@@ -275,7 +348,7 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
         double rx = mx - leftPos - LIST_X, ry = my - topPos - LIST_Y;
-        if (rx >= 0 && rx < LIST_W + 10 && ry >= 0 && ry < VISIBLE * (ROW_H + 2)) {
+        if (page == 0 && rx >= 0 && rx < LIST_W + 10 && ry >= 0 && ry < VISIBLE * (ROW_H + 2)) {
             scroll = Mth.clamp(scroll - (int) Math.signum(delta), 0, Math.max(0, KatanaTechnique.listedValues().length - VISIBLE));
             return true;
         }
@@ -284,6 +357,20 @@ public class WazaScreen extends AbstractContainerScreen<WazaMenu> {
 
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        int tab = tabAt(mx, my);
+        if (button == 0 && tab >= 0 && tab != page) {
+            page = tab;
+            if (minecraft != null) minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                    net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN, 1F));
+            return true;
+        }
+        if (button == 0 && page == 1) {
+            int r = rowAt(mx, my);
+            if (r >= 0 && menu.katana().getItem() instanceof KatanaItem) {
+                ModNetwork.CHANNEL.sendToServer(new C2SForgeActionPacket(menu.containerId, WazaMenu.A_DIVINE, r, 0, 0));
+                return true;
+            }
+        }
         int bindRow = bindAt(mx, my);
         if (button == 0 && bindRow >= 0) {
             ModNetwork.CHANNEL.sendToServer(new C2SForgeActionPacket(menu.containerId, WazaMenu.A_BIND, bindRow, 0, 0));

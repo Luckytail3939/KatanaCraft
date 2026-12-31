@@ -168,6 +168,10 @@ public final class JorogumoClient {
         boolean anyDark = false;
         for (Web w : WEBS.values()) anyDark |= w.meishi;
         if (anyDark) {
+            // 地面の巣は、赤みのある薄い紫の透ける巣（SilkWeb）
+            VertexConsumer floor = buf.getBuffer(luckytail.katanacraft.client.ult.FxTypes.GROUND);
+            for (Web w : WEBS.values()) if (w.meishi) silk(ps, floor, cam, w, now);
+            buf.endBatch(luckytail.katanacraft.client.ult.FxTypes.GROUND);
             drawWebs(ps, new DarkTint(buf.getBuffer(luckytail.katanacraft.client.ult.FxTypes.DARK)), cam, now, true);
             buf.endBatch(luckytail.katanacraft.client.ult.FxTypes.DARK);
         }
@@ -194,7 +198,7 @@ public final class JorogumoClient {
                 }
             }
             // 門から垂れる糸
-            for (int i = 0; i < w.nodes.length; i++) {
+            for (int i = 0; i < w.nodes.length && !w.meishi; i++) {        // 本家の垂れる糸も silk で描く
                 if (w.blown[i] >= 0) continue;
                 float f = Mth.clamp((t - threadStart(i)) / 3F, 0F, 1F);
                 if (f <= 0) continue;
@@ -203,34 +207,22 @@ public final class JorogumoClient {
                 thread(ps, vc, cam, a, b, f, now, i, 0.016F, 0.62F * fade);
             }
             // 巣の糸（魔法陣どうし）
-            for (int e = 0; e < w.edges.length; e++) {
+            for (int e = 0; e < w.edges.length && !w.meishi; e++) {        // 本家の地面の巣は silk で描く
                 int ia = w.edges[e][0], ib = w.edges[e][1];
                 if (w.blown[ia] >= 0 || w.blown[ib] >= 0) continue;
-                float cutA = 1F;
-                if (w.cut[e] >= 0) {
-                    // 本家: 切れた糸は、ちぎれて消える
-                    cutA = 1F - (now - w.cut[e]) / 6F;
-                    if (cutA <= 0) continue;
-                }
                 float g = Mth.clamp((t - (JorogumoManager.ARM - 12) - e * 0.25F) / 5F, 0F, 1F);
                 if (g <= 0) continue;
                 Vec3 a = w.nodes[ia].add(0, 0.3, 0), b = w.nodes[ib].add(0, 0.3, 0);
-                web(ps, vc, cam, a, b, g, now, e, (armed ? 0.75F : 0.5F) * fade * cutA);
+                web(ps, vc, cam, a, b, g, now, e, (armed ? 0.75F : 0.5F) * fade);
                 // 紫電の雷が、ときどき糸を走る
-                if (!w.meishi && g >= 1F && ((int) (now * 0.5F) + e * 5) % 11 == 0) {
+                if (g >= 1F && ((int) (now * 0.5F) + e * 5) % 11 == 0) {
                     RaijuFx.glowBolt(ps.last(), vc, a.subtract(cam), b.subtract(cam), (long) (now * 0.5F) * 7L + e, 0.025F, 8, 0.18F, 0.55F * fade);
                 }
             }
             castFx(ps, vc, cam, w, t, now, fade);
             // 蜘蛛の魔法陣
-            for (int i = 0; i < w.nodes.length; i++) {
+            for (int i = 0; i < w.nodes.length && !w.meishi; i++) {
                 float s = Mth.clamp((t - threadStart(i) - 4F) / 5F, 0F, 1F);
-                if (w.blown[i] >= 0 && w.meishi) {
-                    // 本家: 何度も触れられて消えた魔法陣は、ほどけて消える（爆ぜない）
-                    float u = now - w.blown[i];
-                    if (u < 8) spider(ps, vc, cam, w.nodes[i], 1.5F * (1F + u * 0.06F), now * 0.02F + i * 0.7F, (1F - u / 8F) * 0.8F * fade);
-                    continue;
-                }
                 if (w.blown[i] >= 0) {
                     renderBlast(ps, vc, cam, w.nodes[i], now - w.blown[i], i);
                     continue;
@@ -246,11 +238,61 @@ public final class JorogumoClient {
         }
     }
 
+    /** 本家（冥糸）の地面の巣: 糸の降りた所ごとの小さな巣と、それを結ぶ糸、張るまでの足もとの大きな巣。空の門から垂れる糸。どれも赤みのある薄い紫で透ける */
+    private static void silk(PoseStack ps, VertexConsumer vc, Vec3 cam, Web w, float now) {
+        float t = now - w.start, fade = fade(w, now);
+        boolean armed = t >= JorogumoManager.ARM;
+        for (int e = 0; e < w.edges.length; e++) {
+            int ia = w.edges[e][0], ib = w.edges[e][1];
+            if (w.blown[ia] >= 0 || w.blown[ib] >= 0) continue;
+            float cutA = w.cut[e] < 0 ? 1F : 1F - (now - w.cut[e]) / 6F;        // 切れた糸は、ちぎれて消える
+            float g = Mth.clamp((t - (JorogumoManager.ARM - 12) - e * 0.25F) / 5F, 0F, 1F);
+            if (g <= 0 || cutA <= 0) continue;
+            Vec3 a = w.nodes[ia].add(0, 0.3, 0), b = w.nodes[ib].add(0, 0.3, 0), prev = a;
+            var out = luckytail.katanacraft.client.meishi.SilkWeb.red(luckytail.katanacraft.client.meishi.MeishiFx.silk(ps, vc, Vec3.ZERO.subtract(cam)));
+            for (int j = 1; j <= 6; j++) {
+                float u = j / 6F * g;
+                Vec3 q = a.add(b.subtract(a).scale(u)).add(0, -0.16 * Mth.sin(u * Mth.PI), 0);
+                luckytail.katanacraft.client.meishi.SilkWeb.link(prev.x, prev.y, prev.z, q.x, q.y, q.z, 0.013, (armed ? 1F : 0.7F) * fade * cutA, out);
+                prev = q;
+            }
+        }
+        // 空の門から垂れる糸
+        for (int i = 0; i < w.nodes.length; i++) {
+            float f = Mth.clamp((t - threadStart(i)) / 3F, 0F, 1F);
+            if (f <= 0 || w.blown[i] >= 0) continue;
+            Vec3 a = w.portals[w.nodePortal[i]], b = w.nodes[i];
+            luckytail.katanacraft.client.meishi.SilkWeb.hang(a.x, a.y, a.z, b.x, b.y + 0.08, b.z, f, now, i, 0.018, fade,
+                    luckytail.katanacraft.client.meishi.SilkWeb.red(luckytail.katanacraft.client.meishi.MeishiFx.silk(ps, vc, Vec3.ZERO.subtract(cam))));
+        }
+        for (int i = 0; i < w.nodes.length; i++) {
+            float s = Mth.clamp((t - threadStart(i) - 4F) / 5F, 0F, 1F), al = s * fade * (armed ? 1F : 0.75F), size = 2.0F * ease(s);
+            if (w.blown[i] >= 0) {      // 何度も触れられた巣は、ほどけて消える（爆ぜない）
+                float u = now - w.blown[i];
+                al *= 1F - u / 8F;
+                size *= 1F + u * 0.05F;
+            }
+            if (al <= 0.01F) continue;
+            Vec3 nd = w.nodes[i];
+            if (frustum != null && !frustum.isVisible(new net.minecraft.world.phys.AABB(nd.x - 2.6, nd.y - 0.5, nd.z - 2.6, nd.x + 2.6, nd.y + 1, nd.z + 2.6))) continue;
+            luckytail.katanacraft.client.meishi.SilkWeb.draw(size, now * 0.006 + i * 0.7, 11, 5, i * 17, ((now + i * 5) % 30F) / 30F * 1.2F, 0.5, 0, now, al, nd.distanceToSqr(cam) > 26 * 26,
+                    luckytail.katanacraft.client.meishi.SilkWeb.red(luckytail.katanacraft.client.meishi.MeishiFx.silk(ps, vc, nd.add(0, 0.06, 0).subtract(cam))));
+        }
+        float u = t - JorogumoManager.STAB;
+        if (w.center != null && u >= 0) {
+            if (u < 12) luckytail.katanacraft.client.meishi.SilkWeb.ripple((JorogumoManager.OUTER_R + 1.5) * ease(Math.min(1F, u / 8F)), 1.8, 0.5 * (1 - u / 12F),
+                    luckytail.katanacraft.client.meishi.SilkWeb.red(luckytail.katanacraft.client.meishi.MeishiFx.silk(ps, vc, w.center.add(0, 0.08, 0).subtract(cam))));
+            float al = Mth.clamp(u / 4F, 0F, 1F) * Mth.clamp(1F - (t - JorogumoManager.ARM) / 10F, 0F, 1F) * fade;
+            luckytail.katanacraft.client.meishi.SilkWeb.draw(5.8 * ease(Math.min(1F, u / 8F)), -now * 0.008, 18, 9, 3, (u % 16F) / 16F * 1.2F, 0.6, 0, now, al, false,
+                    luckytail.katanacraft.client.meishi.SilkWeb.red(luckytail.katanacraft.client.meishi.MeishiFx.silk(ps, vc, w.center.add(0, 0.07, 0).subtract(cam))));
+        }
+    }
+
     /** 光の色を、黒い魂の糸の色（明るいほど黒く、縁は暗い紫）に置きかえる */
-    private static final class DarkTint implements VertexConsumer {
+    public static final class DarkTint implements VertexConsumer {
         private final VertexConsumer d;
 
-        DarkTint(VertexConsumer d) {
+        public DarkTint(VertexConsumer d) {
             this.d = d;
         }
 
@@ -354,7 +396,7 @@ public final class JorogumoClient {
         }
         // 突き立てた衝撃: 地を走る輪と稲妻
         float u = t - stab;
-        if (u >= 0 && u < 12) {
+        if (u >= 0 && u < 12 && !w.meishi) {      // 本家は、淡い波が広がるだけ（silk）
             float a = 1F - u / 12F;
             ps.pushPose();
             ps.translate(c.x - cam.x, c.y + 0.1 - cam.y, c.z - cam.z);
@@ -372,7 +414,7 @@ public final class JorogumoClient {
         // 足元の大きな蜘蛛の魔法陣（巣が張られるまで）
         if (u >= 0) {
             float al = Mth.clamp(u / 4F, 0F, 1F) * Mth.clamp(1F - (t - arm) / 10F, 0F, 1F) * fade;
-            if (al > 0) spider(ps, vc, cam, c, 4.2F, -now * 0.03F, al);
+            if (al > 0 && !w.meishi) spider(ps, vc, cam, c, 4.2F, -now * 0.03F, al);
         }
     }
 
@@ -386,7 +428,8 @@ public final class JorogumoClient {
     }
 
     /** 門から地面へ垂れる糸（少し揺れる） */
-    private static void thread(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float f, float now, int seed, float w, float al) {
+    /** 冥糸の糸（神格の技「禍津大蜘蛛」でも使う） */
+    public static void thread(PoseStack ps, VertexConsumer vc, Vec3 cam, Vec3 a, Vec3 b, float f, float now, int seed, float w, float al) {
         Vec3 prev = a;
         int n = 6;
         for (int j = 1; j <= n; j++) {

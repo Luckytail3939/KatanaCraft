@@ -1,0 +1,13 @@
+{
+    "blend": { "func": "add", "srcrgb": "one", "dstrgb": "zero" },
+    "vertex": "katanacraft:magatsu_glass",
+    "fragment": "katanacraft:magatsu_glass",
+    "attributes": [ "Position", "Color", "UV0", "UV1", "UV2", "Normal" ],
+    "samplers": [ { "name": "Sampler0" }, { "name": "Sampler1" }, { "name": "Sampler2" }, { "name": "Sampler3" }, { "name": "Sampler4" } ],
+    "uniforms": [
+        { "name": "ProjMat", "type": "matrix4x4", "count": 16, "values": [ 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0 ] },
+        { "name": "T", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Aspect", "type": "float", "count": 1, "values": [ 1.7778 ] },
+        { "name": "Flash", "type": "float", "count": 1, "values": [ 1.0 ] }
+    ]
+}

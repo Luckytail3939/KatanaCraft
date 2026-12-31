@@ -56,20 +56,26 @@ public final class ClientKatanaState {
         return p != null && p.hasEffect(luckytail.katanacraft.registry.ModEffects.DIVINITY.get());
     }
 
-    /** 神格中に、この刀で神刻断ちを撃つ資格があるか（刻断ちを会得している） */
-    public static boolean divineCapable() {
+    /** 神格中に、この刀で撃てる神格の技（継承の座で選んだ技。刀の種類か系譜が合うもの）。無ければ null */
+    @javax.annotation.Nullable
+    public static luckytail.katanacraft.soul.KatanaTechnique divineTech() {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
-        if (p == null || !divine()) return false;
+        if (p == null || !divine()) return null;
         net.minecraft.world.item.ItemStack st = p.getMainHandItem();
-        return st.getItem() instanceof luckytail.katanacraft.item.KatanaItem
-                && luckytail.katanacraft.soul.KatanaSoul.learned(st, luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU);
+        if (!(st.getItem() instanceof luckytail.katanacraft.item.KatanaItem)) return null;
+        return luckytail.katanacraft.soul.KatanaSoul.selectedDivine(st);
+    }
+
+    /** 神格中に、この刀で神格の技を撃つ資格があるか */
+    public static boolean divineCapable() {
+        return divineTech() != null;
     }
 
     public static java.util.List<luckytail.katanacraft.soul.KatanaTechnique> ultSlots() {
         net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
         if (p == null || !(p.getMainHandItem().getItem() instanceof luckytail.katanacraft.item.KatanaItem)) return java.util.List.of();
         // 神格中: この技しか撃てない
-        if (divineCapable()) return java.util.List.of(luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU);
+        if (divineCapable()) return java.util.List.of(divineTech());
         if (divine()) return java.util.List.of();
         net.minecraft.world.item.ItemStack st = p.getMainHandItem();
         java.util.List<luckytail.katanacraft.soul.KatanaTechnique> out = new java.util.ArrayList<>();
@@ -113,14 +119,22 @@ public final class ClientKatanaState {
         return Math.max(0, ougiEnd[t.ordinal()] - lv.getGameTime());
     }
 
+    /** その奥義を放つまでに、ほかの技で使う星の残り（0 = 満たしている） */
+    public static int ougiSpendLeft(@javax.annotation.Nullable luckytail.katanacraft.soul.KatanaTechnique t) {
+        net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
+        if (t == null || p == null || !t.isOugi()) return 0;
+        net.minecraft.world.item.ItemStack st = p.getMainHandItem();
+        return Math.max(0, luckytail.katanacraft.soul.KatanaSoul.ougiNeed(st, t) - luckytail.katanacraft.soul.KatanaSoul.spent(st));
+    }
+
     /** その奥義を今放てるか */
     public static boolean techReady(@javax.annotation.Nullable luckytail.katanacraft.soul.KatanaTechnique t) {
-        if (t == luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU) {
+        if (t != null && t.isDivine()) {
             net.minecraft.client.player.LocalPlayer p = net.minecraft.client.Minecraft.getInstance().player;
-            return p != null && divineCapable() && !ultBusy && !jinrai && ultGauge >= 0.999F
+            return p != null && divineTech() == t && !ultBusy && !jinrai && ultGauge >= 0.999F
                     && luckytail.katanacraft.soul.KatanaSoul.points(p.getMainHandItem()) >= luckytail.katanacraft.soul.KatanaTechnique.SHINKOKU_SOUL;
         }
-        return t != null && ultEquipped && !ultBusy && !jinrai && ultStars >= t.starCost && ultGauge >= 0.999F && ougiRemaining(t) <= 0
+        return t != null && ultEquipped && !ultBusy && !jinrai && ultStars >= t.starCost && ultGauge >= 0.999F && ougiRemaining(t) <= 0 && ougiSpendLeft(t) <= 0
                 && (t != luckytail.katanacraft.soul.KatanaTechnique.CHIKURAI || ultStars < luckytail.katanacraft.soul.KatanaSoul.MAX_STARS);
     }
 

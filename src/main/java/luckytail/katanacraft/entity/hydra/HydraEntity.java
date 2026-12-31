@@ -112,7 +112,9 @@ public class HydraEntity extends Monster implements GeoEntity {
     private int farLen = 160, closeLen = 360;
     private final Set<Integer> leapHit = new HashSet<>();
     // 戦いの場（冥界では湖の真ん中・水面）
-    private double centerX, centerZ, surfaceY = MeikaiLayout.RES_WATER + 0.9;
+    private double centerX, centerZ;
+    /** 水面の高さ（宝箱を置く所を探すのにも使う: HydraChest） */
+    double surfaceY = MeikaiLayout.RES_WATER + 0.9;
     private double rMin = 70, rMax = 150;
     private double orbitAng = Double.NaN;
     // 攻撃
@@ -1665,7 +1667,10 @@ public class HydraEntity extends Monster implements GeoEntity {
             sl.sendParticles(BLOOD, getX(), surfaceY + 1, getZ(), 20, 4, 1, 4, 0);
             sl.sendParticles(ParticleTypes.BUBBLE_COLUMN_UP, getX(), surfaceY, getZ(), 20, 4, 0.2, 4, 0.1);
         }
-        if (deathTime >= 140 && !level().isClientSide) remove(RemovalReason.KILLED);
+        if (deathTime >= 140 && level() instanceof ServerLevel sl) {
+            HydraChest.place(sl, this);
+            remove(RemovalReason.KILLED);
+        }
     }
 
     // ---------------------------------------------------------------- 見た目（クライアントの粒）

@@ -148,9 +148,11 @@ public final class ClientForgeEvents {
             LIGHT.reset();
             HEAVY.reset();
             guardSent = false;
+            KatanaAnimationHooks.clearGuard();
             return;
         }
         ClientKatanaState.tick();
+        KatanaAnimationHooks.tickGuard(mc.level);
 
         if (!canGuard(mc)) {
             LIGHT.reset();

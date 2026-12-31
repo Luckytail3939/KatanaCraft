@@ -48,6 +48,10 @@ public class Config {
     // ---- 奥義 ----
     public static final ForgeConfigSpec.BooleanValue ULT_SHOW_TITLE;
     public static final ForgeConfigSpec.IntValue OUGI_COOLDOWN_SECONDS;
+    /** 鎖蛇の毒: 鞭の形態で、満ちた毒が切れるまで・刀の形態で、空から満ちるまで（秒） */
+    public static final ForgeConfigSpec.IntValue KUSARI_VENOM_DRAIN_SECONDS, KUSARI_VENOM_CHARGE_SECONDS;
+    /** 奥義を放つまでに、ほかの技で使う八芒星の数（鎖蛇・冥糸・紫電） */
+    public static final ForgeConfigSpec.IntValue OUGI_SPEND_KUSARIHEBI, OUGI_SPEND_MEISHI, OUGI_SPEND_SHIDEN;
     public static final ForgeConfigSpec.BooleanValue JINRAI_CRACKED_HEARTS;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> GOKU_BLACKLIST;
     public static final ForgeConfigSpec.ConfigValue<java.util.List<? extends String>> SOUL_THREAD_PULLABLE;
@@ -118,14 +122,25 @@ public class Config {
                 .defineInRange("runeTimeoutTicks", 40, 5, 400);
         ART_COOLDOWN_TICKS = BUILDER.comment("固有技のクールダウン (ticks)")
                 .defineInRange("artCooldownTicks", 100, 0, 12000);
+        KUSARI_VENOM_DRAIN_SECONDS = BUILDER.comment("鎖蛇: 鎖（鞭）の形態で、満ちた毒がすべて切れるまでの秒数")
+                .defineInRange("kusariVenomDrainSeconds", 25, 1, 3600);
+        KUSARI_VENOM_CHARGE_SECONDS = BUILDER.comment("鎖蛇: 刀の形態で、毒が空から満ちるまでの秒数")
+                .defineInRange("kusariVenomChargeSeconds", 40, 1, 3600);
         BUILDER.pop();
 
         BUILDER.push("ultimate");
         ULT_SHOW_TITLE = BUILDER.comment("奥義の技名（理外・刻断ち）を画面に出すか。false にすると、納刀の後すぐに時が動き出す")
                 .define("showTitle", true);
-        OUGI_COOLDOWN_SECONDS = BUILDER.comment("名前に「奥義」が付く技（奥義・刻断ちなど）を放った後、もう一度放てるまでの秒数。",
+        OUGI_COOLDOWN_SECONDS = BUILDER.comment("奥義（紫電・刻断ち、冥糸・黄泉還り、鎖蛇・水蛟ノ匣）を放った後、もう一度放てるまでの秒数。",
                         "奥義ゲージ・八芒星の条件とは別にかかる。0 でクールタイムなし")
                 .defineInRange("ougiCooldownSeconds", 300, 0, 3600);
+        OUGI_SPEND_KUSARIHEBI = BUILDER.comment("鎖蛇・水蛟ノ匣を放つまでに、ほかの技で使う八芒星の数。0 で条件なし。",
+                        "刀ごとに数え、奥義を放つと 0 に戻る。星を使う技をまだ一つも会得していない刀には、この条件はかからない")
+                .defineInRange("ougiSpendKusarihebi", 4, 0, 99);
+        OUGI_SPEND_MEISHI = BUILDER.comment("冥糸・黄泉還りを放つまでに、ほかの技で使う八芒星の数。0 で条件なし")
+                .defineInRange("ougiSpendMeishi", 8, 0, 99);
+        OUGI_SPEND_SHIDEN = BUILDER.comment("紫電・刻断ちを放つまでに、ほかの技で使う八芒星の数。0 で条件なし")
+                .defineInRange("ougiSpendShiden", 12, 0, 99);
         BUILDER.pop();
 
         BUILDER.push("gokujiraisou");
@@ -140,10 +155,10 @@ public class Config {
         SOUL_THREAD_PULLABLE = BUILDER.comment("冥糸の固有技「魂縫い」で、大きさに関係なく自分のもとへ引き寄せられる敵。",
                         "エンティティID（例: minecraft:iron_golem）か、#付きのタグ（例: #minecraft:raiders）")
                 .defineListAllowEmpty("pullable", java.util.List.of(), o -> o instanceof String);
-        SOUL_THREAD_ANCHORS = BUILDER.comment("魂縫いで、大きさに関係なく引き寄せられず、自分が引っ張られる敵（書き方は pullable と同じ）。",
+        SOUL_THREAD_ANCHORS = BUILDER.comment("魂縫いで、大きさに関係なく引き寄せられない重い敵（傷は負わせるが、糸が切れる。書き方は pullable と同じ）。",
                         "両方に書いた場合は、こちらが優先")
                 .defineListAllowEmpty("anchors", java.util.List.of(), o -> o instanceof String);
-        SOUL_THREAD_SMALL_SIZE = BUILDER.comment("上の一覧に無い敵は、体の大きさ（幅×幅×高さ）がこれ以下なら引き寄せ、これより大きければ自分が引っ張られる。",
+        SOUL_THREAD_SMALL_SIZE = BUILDER.comment("上の一覧に無い敵は、体の大きさ（幅×幅×高さ）がこれ以下なら引き寄せ、これより大きければ重すぎて糸が切れる。",
                         "目安: ゾンビ 0.7 / クモ 1.8 / アイアンゴーレム 5.3")
                 .defineInRange("smallSize", 1.3, 0.0, 1000.0);
         BUILDER.pop();

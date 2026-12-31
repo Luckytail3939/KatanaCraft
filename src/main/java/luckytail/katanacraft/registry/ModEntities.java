@@ -169,4 +169,33 @@ public class ModEntities {
                     .clientTrackingRange(10)
                     .updateInterval(1)
                     .build("hydra_mortar"));
+
+    // ---- 冥界第二層: カロン ----
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonEntity>> CHARON = ENTITIES.register("charon",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonEntity>of(luckytail.katanacraft.entity.charon.CharonEntity::new, MobCategory.MONSTER)
+                    .sized(1.4F, 3.2F).clientTrackingRange(16).updateInterval(1).fireImmune().build("charon"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonSkull>> CHARON_SKULL = ENTITIES.register("charon_skull",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonSkull>of(luckytail.katanacraft.entity.charon.CharonSkull::new, MobCategory.MISC)
+                    .sized(0.6F, 0.6F).clientTrackingRange(8).updateInterval(1).fireImmune().build("charon_skull"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonPrison>> CHARON_PRISON = ENTITIES.register("charon_prison",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonPrison>of(luckytail.katanacraft.entity.charon.CharonPrison::new, MobCategory.MISC)
+                    .sized(2.2F, 3.0F).clientTrackingRange(8).updateInterval(1).fireImmune().build("charon_prison"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonSpike>> CHARON_SPIKE = ENTITIES.register("charon_spike",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonSpike>of(luckytail.katanacraft.entity.charon.CharonSpike::new, MobCategory.MISC)
+                    .sized(1.0F, 2.4F).clientTrackingRange(8).updateInterval(2).fireImmune().build("charon_spike"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonTurret>> CHARON_TURRET = ENTITIES.register("charon_turret",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonTurret>of(luckytail.katanacraft.entity.charon.CharonTurret::new, MobCategory.MONSTER)
+                    .sized(2.4F, 3.2F).clientTrackingRange(12).updateInterval(1).fireImmune().build("charon_turret"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonPalm>> CHARON_PALM = ENTITIES.register("charon_palm",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonPalm>of(luckytail.katanacraft.entity.charon.CharonPalm::new, MobCategory.MISC)
+                    .sized(1.2F, 1.2F).clientTrackingRange(10).updateInterval(1).fireImmune().build("charon_palm"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonGiantBone>> CHARON_GIANT_BONE = ENTITIES.register("charon_giant_bone",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonGiantBone>of(luckytail.katanacraft.entity.charon.CharonGiantBone::new, MobCategory.MISC)
+                    .sized(1.0F, 1.0F).clientTrackingRange(10).updateInterval(1).fireImmune().build("charon_giant_bone"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonBoneSeg>> CHARON_BONE_SEG = ENTITIES.register("charon_bone_seg",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonBoneSeg>of(luckytail.katanacraft.entity.charon.CharonBoneSeg::new, MobCategory.MISC)
+                    .sized(1.6F, 1.6F).clientTrackingRange(10).updateInterval(1).fireImmune().noSave().build("charon_bone_seg"));
+    public static final RegistryObject<EntityType<luckytail.katanacraft.entity.charon.CharonOar>> CHARON_OAR = ENTITIES.register("charon_oar",
+            () -> EntityType.Builder.<luckytail.katanacraft.entity.charon.CharonOar>of(luckytail.katanacraft.entity.charon.CharonOar::new, MobCategory.MISC)
+                    .sized(0.8F, 0.8F).clientTrackingRange(10).updateInterval(1).fireImmune().build("charon_oar"));
 }

@@ -36,7 +36,9 @@
   "carvers": {},
   "features": [
     [],
-    [],
+    [
+      "katanacraft:meikai_clouds"
+    ],
     [],
     [],
     [

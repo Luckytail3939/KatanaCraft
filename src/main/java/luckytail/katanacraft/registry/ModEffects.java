@@ -48,4 +48,18 @@ public class ModEffects {
     /** 冥毒: 防御を無視する魂のスリップダメージ（牛乳では消えない） */
     public static final RegistryObject<MobEffect> SOUL_POISON = EFFECTS.register("soul_poison",
             luckytail.katanacraft.effect.SoulPoisonEffect::new);
+
+    /** 蒸気: 鎖蛇・水蛟ノ息吹。体の中で水を沸かし、移動が速くなり、受ける傷が少し減る（減らす方は MizuchiBreathManager） */
+    public static final RegistryObject<MobEffect> STEAM = EFFECTS.register("steam",
+            () -> new KatanaEffect(MobEffectCategory.BENEFICIAL, 0xDCEBF2)
+                    .addAttributeModifier(Attributes.MOVEMENT_SPEED, "c4f0a6d2-71be-4c39-9e58-3b0d6a92f714",
+                            luckytail.katanacraft.combat.MizuchiBreathManager.SPEED, AttributeModifier.Operation.MULTIPLY_TOTAL));
+
+    /** 慈雨: 鎖蛇・水蛟ノ慈雨。雨雲を連れている間、ほかの水の技が強くなる（中身は MizuchiRainManager） */
+    public static final RegistryObject<MobEffect> RAIN = EFFECTS.register("mizuchi_rain",
+            () -> new KatanaEffect(MobEffectCategory.BENEFICIAL, 0x5AA9FF));
+
+    /** 蛇毒: 鎖蛇の刃に塗られたヒュドラの毒。当たるたびに重なる */
+    public static final RegistryObject<MobEffect> SNAKE_VENOM = EFFECTS.register("snake_venom",
+            luckytail.katanacraft.effect.SnakeVenomEffect::new);
 }

@@ -1,0 +1,8 @@
+newmtl blade
+Kd 1.0 1.0 1.0
+Ka 0.55 0.55 0.55
+map_Kd katanacraft:item/meishi_sword_dark1
+
+newmtl rest
+Kd 1.0 1.0 1.0
+map_Kd katanacraft:item/meishi_sword_obj
